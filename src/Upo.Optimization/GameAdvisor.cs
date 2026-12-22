@@ -42,8 +42,8 @@ public static partial class GameAdvisor
         var heavy = new (string Key, string Name)[] { ("sg.ShadowQuality", "Sombras"), ("sg.GlobalIlluminationQuality", "Iluminación global"), ("sg.ReflectionQuality", "Reflejos"), ("sg.EffectsQuality", "Efectos"), ("sg.PostProcessQuality", "Posprocesado") };
         var target = profile.Tier switch { Tier.UltraLow or Tier.Low => 0, Tier.Medium => 2, _ => 3 };
         var known = heavy.Where(h => int.TryParse(current.GetValueOrDefault(h.Key), out _)).ToList();
-        foreach (var h in known) { var v = Math.Clamp(int.Parse(current[h.Key]), 0, 4); if (v > target) A(AdviceKind.Reduce, $"{h.Name}: de {levels[v].ToLowerInvariant()} a {levels[target].ToLowerInvariant()}", "Leído de la configuración actual del juego. Es de lo que más carga la GPU. Cámbialo en el menú del juego."); }
-        if (known.Count == 0) A(AdviceKind.Reduce, "Si faltan FPS, baja primero sombras, iluminación global, reflejos y niebla volumétrica", "Suelen ser lo que más carga la GPU. No se pudo leer la configuración actual de este juego.");
+        foreach (var h in known) { var v = Math.Clamp(int.Parse(current[h.Key]), 0, 4); if (v > target) A(AdviceKind.Reduce, $"{h.Name}: de {levels[v].ToLowerInvariant()} a {levels[target].ToLowerInvariant()}", "Leído de la configuración actual del juego. Es de lo que más carga la GPU. Puedes aplicarlo con el botón «Aplicar gráficos»."); }
+        if (known.Count == 0) A(AdviceKind.Reduce, "Si faltan FPS, baja primero sombras, iluminación global, reflejos y niebla volumétrica", "Suelen ser lo que más carga la GPU. " + (d.SettingsFile is null ? "La aplicación no conoce el formato de este juego: cámbialo en su menú." : "Puedes aplicarlo con el botón «Aplicar gráficos»."));
         A(AdviceKind.Keep, "Puedes mantener el filtrado anisotrópico", "Su coste suele ser bajo en gráficas dedicadas.");
 
         // ---- Tecnologías presentes en los archivos ----

@@ -290,7 +290,7 @@ public sealed partial class GamesModule : IScanModule
                 }
             }
         });
-        games.RemoveAll(g => g.Platform is "Rockstar" or "Riot" or "Battle.net" or "EA" or "Ubisoft" && g.Name is "Launcher" or "Social Club" or "Rockstar Games Launcher" or "Rockstar Games Social Club" or "Riot Client" or "EA app" or "Ubisoft Connect"); // tiendas, no juegos
+        games.RemoveAll(g => g.Platform is "Rockstar" or "Riot" or "Battle.net" or "EA" or "Ubisoft" && g.Name.Trim() is "Launcher" or "Social Club" or "Rockstar Games Launcher" or "Rockstar Games Social Club" or "Riot Client" or "EA app" or "Ubisoft Connect"); // tiendas, no juegos
         games = games.GroupBy(g => Path.TrimEndingDirectorySeparator(Path.GetFullPath(g.Folder)), StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList(); // un juego de EA o Ubisoft comprado en Steam aparece dos veces
         data.Set<GameInfo>(games);
         r.Add("games.count", "Juegos detectados", games.Count, "Manifiestos y registro de las tiendas");

@@ -29,20 +29,20 @@ Mismo equipo (Windows 11 Pro, Ryzen 7 5800XT, 16 GB, sin administrador), 22 de d
 
 | | Antes | Rápido | Profunda | Especializada |
 |---|---:|---:|---:|---:|
-| Tiempo | 6-10 s | 7 s | 25 s | 91 s |
-| Datos de los módulos | 339 | 904 | 904 | 910 |
-| Fuentes descubiertas | — | — | 1.898 | 1.904 |
-| Fuentes analizadas | — | — | 1.199 | 1.232 |
-| Datos únicos descubiertos | — | — | 104.120 | 206.372 |
-| Reglas evaluadas | — | 67 | 67 | 67 |
+| Tiempo | 6-10 s | 7 s | 34 s | 114 s |
+| Datos de los módulos | 339 | 904 | 905 | 913 |
+| Fuentes descubiertas | — | — | 2.061 | 2.061 |
+| Fuentes analizadas | — | — | 1.342 | 1.385 |
+| Datos únicos descubiertos | — | — | 114.445 | 286.835 |
+| Reglas evaluadas | — | 67 | 69 | 69 |
 | Optimizaciones evaluadas | — | 80 | 80 | 80 |
 | Optimizaciones validadas | 3 | 17 | 17 | 17 |
 
-La auditoría especializada se midió antes de excluir seis clases con direcciones de red, así que hoy dará algo menos.
+Desde la versión 0.2 también se leen archivos de controladores y del sistema, bibliotecas cargadas, paquetes de Windows y recuentos de eventos de 30 días.
 
 ## Límites que se mantienen a propósito
 
 - No se lee todo el Registro ni las clases que pueden reparar programas (`Win32_Product`, `MSIProv`) o recorrer el disco.
-- Tope de 60.000 datos y 25 s por fuente (200.000 y 75 s en el especializado). Al alcanzarlo, la fuente figura como «Analizada en parte» o «Sin respuesta a tiempo».
+- Tope por fuente de 200.000 datos en la profunda y 1.000.000 en la especializada, y de 3.000.000 en total. No se escribe si quedan menos de 1 GB libres. Al alcanzarlo, la fuente figura como «Analizada en parte» o «Sin respuesta a tiempo».
 - Cuentas de usuario, conexiones activas y sitios visitados no se consultan.
 - Más datos no significa más optimizaciones. La mayoría son inventario; solo una parte alimenta reglas.

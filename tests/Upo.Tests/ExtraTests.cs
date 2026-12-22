@@ -155,3 +155,49 @@ public sealed class RealChangesTests(Xunit.Abstractions.ITestOutputHelper log)
     }
     [DisposableMachineFact] public void El_punto_de_restauracion_informa_el_resultado_real() { var r = RestorePoints.Create("Ultimate PC Optimizer (prueba)"); log.WriteLine($"{r.State}: {r.Message}"); Assert.NotEqual(RestorePointState.NeedsAdmin, r.State); Assert.NotEmpty(r.Message); }
 }
+
+public sealed class GameConfigTests : IDisposable
+{
+    private readonly DirectoryInfo _dir = Directory.CreateTempSubdirectory("upo-cfg");
+    public void Dispose() => _dir.Delete(true);
+    private string Local => Path.Combine(_dir.FullName, "local"); private string Docs => Path.Combine(_dir.FullName, "docs");
+    private GameConfigHandler H => new(Local, Docs);
+    private string Put(string root, string rel, byte[] b) { var f = Path.Combine(root, rel); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllBytes(f, b); return f; }
+    private const string Rel = @"MundoPrueba\Saved\Config\Windows\GameUserSettings.ini";
+    private const string Ini = ";c\r\n[Otra]\r\nsg.ShadowQuality=4\r\n[ScalabilityGroups]\r\nsg.ResolutionQuality=100.000000\r\nsg.ShadowQuality=3\r\nsg.TextureQuality=3\r\nsg.EffectsQuality=0\r\n[Fin]\r\nNombre=\u00e1\r\n";
+    private static AuditReport Pc(double ram, long gb, bool integrated) { var m = new ModuleResult("m", "m", Category.Hardware); m.Add("mem.installed", "", ram, ""); m.Add("cpu.cores", "", 4, ""); m.Add("cpu.threads", "", 8, ""); var d = new AuditData(); d.Set<GpuInfo>([new("GPU", gb << 30, 0, 0x8086, integrated, "12_1", null, null)]); return new(DateTimeOffset.Now, TimeSpan.Zero, false, [m], d); }
+    private static GameDetails D(string f) => new(new("Mundo", "Steam", @"C:\J", null, null), "Unreal Engine", [], [], [], f, "SSD", false);
+
+    [Theory, InlineData(false), InlineData(true)] public async Task Aplica_y_revierte_sin_alterar_nada_mas(bool utf16)
+    {
+        byte[] original = utf16 ? [0xFF, 0xFE, .. Encoding.Unicode.GetBytes(Ini)] : Encoding.Latin1.GetBytes(Ini); var f = Put(Local, Rel, original); var h = H; var db = new Database(Path.Combine(_dir.FullName, "a.db")); var e = new ExecutionEngine(new([h]), db, () => false);
+        Assert.Equal(GamePreset.Performance, GamePresets.Recommended(Pc(8, 0, true))); var o = GamePresets.Build(D(f), GamePreset.Performance, Pc(8, 0, true), h)!; Assert.Equal(3, o.Changes.Count);
+        var r = await e.ExecuteAsync(e.Prepare([o]), false); Assert.Equal(OperationStatus.Applied, Assert.Single(r.Items).Status);
+        var t = File.ReadAllText(f, utf16 ? Encoding.Unicode : Encoding.Latin1); Assert.Contains("[Otra]\r\nsg.ShadowQuality=4", t); Assert.Contains("sg.ResolutionQuality=60.000000\r\nsg.ShadowQuality=0\r\nsg.TextureQuality=0\r\nsg.EffectsQuality=0\r\n[Fin]\r\nNombre=\u00e1\r\n", t);
+        Assert.Equal(FindingState.AlreadyOptimal, GamePresets.Build(D(f), GamePreset.Performance, Pc(8, 0, true), h)!.State);
+        Assert.All(await e.RevertAsync(db.Entries(r.SessionId!)), x => Assert.Equal(OperationStatus.Reverted, x.Status)); Assert.Equal(original, File.ReadAllBytes(f)); Assert.Single(Directory.GetFiles(Path.GetDirectoryName(f)!));
+    }
+    [Fact] public void Rendimiento_nunca_sube_y_calidad_respeta_la_memoria()
+    {
+        var f = Put(Local, Rel, Encoding.Latin1.GetBytes(Ini.Replace("ShadowQuality=3", "ShadowQuality=0"))); Assert.DoesNotContain(GamePresets.Build(D(f), GamePreset.Performance, Pc(16, 8, false), H)!.Changes, c => c.Address.EndsWith("ShadowQuality") || c.Address.EndsWith("ResolutionQuality"));
+        Assert.DoesNotContain(GamePresets.Build(D(f), GamePreset.Balanced, Pc(16, 8, false), H)!.Changes, c => c.Address.EndsWith("ShadowQuality") || c.Address.EndsWith("EffectsQuality"));
+        var q = GamePresets.Build(D(f), GamePreset.Quality, Pc(16, 4, false), H)!; Assert.Equal("1", q.Changes.Single(c => c.Address.EndsWith("TextureQuality")).Desired.Data); Assert.Equal("3", q.Changes.Single(c => c.Address.EndsWith("ShadowQuality")).Desired.Data);
+    }
+    [Fact] public void Gta_y_rocket_league_conservan_su_formato()
+    {
+        var g = Put(Docs, GameConfigHandler.GtaPath, Encoding.UTF8.GetBytes("<Settings>\n <graphics>\n  <ShadowQuality value=\"3\" />\n  <CityDensity value=\"1.000000\" />\n  <UltraShadows_Enabled value=\"true\" />\n </graphics>\n <video><ShadowQuality value=\"9\" /></video>\n</Settings>"));
+        var h = H; foreach (var c in GamePresets.Build(D(g), GamePreset.Performance, Pc(8, 0, true), h)!.Changes) h.Write(c.Address, c.Desired); Assert.Equal("<Settings>\n <graphics>\n  <ShadowQuality value=\"1\" />\n  <CityDensity value=\"0.500000\" />\n  <UltraShadows_Enabled value=\"false\" />\n </graphics>\n <video><ShadowQuality value=\"9\" /></video>\n</Settings>", File.ReadAllText(g));
+        var r = Put(Docs, GameConfigHandler.RocketPath, Encoding.UTF8.GetBytes("[SystemSettings]\r\nBloom=True\r\nDetailMode=2\r\n[SystemSettingsMobile]\r\nBloom=True\r\n")); foreach (var c in GamePresets.Build(D(r), GamePreset.Performance, Pc(8, 0, true), h)!.Changes) h.Write(c.Address, c.Desired); Assert.Equal("[SystemSettings]\r\nBloom=False\r\nDetailMode=0\r\n[SystemSettingsMobile]\r\nBloom=True\r\n", File.ReadAllText(r));
+    }
+    [Fact] public void Rechaza_destinos_valores_y_archivos_no_previstos()
+    {
+        var h = H; string A(string p, string s = "ScalabilityGroups", string k = "sg.ShadowQuality") => $"{Path.Combine(Local, p)}|{s}|{k}"; Assert.True(h.IsAllowed(A(Rel)));
+        foreach (var bad in new[] { A(@"VALORANT\Saved\Config\Windows\GameUserSettings.ini"), A(@"X\Saved\Config\Windows\Engine.ini"), A(@"X\..\..\Saved\Config\Windows\GameUserSettings.ini"), A(Rel, "Otra"), A(Rel, k: "sg.Otra"), A(Rel, k: "ShadowQuality"), @"C:\Windows\win.ini|ScalabilityGroups|sg.ShadowQuality", "x" }) Assert.False(h.IsAllowed(bad), bad);
+        var f = Put(Local, Rel, Encoding.Latin1.GetBytes(Ini)); foreach (var v in new[] { "1\r\nX=2", "", "99999", "a" }) Assert.Throws<InvalidOperationException>(() => h.Write(A(Rel), SettingValue.Text(v)));
+        File.SetAttributes(f, FileAttributes.ReadOnly); try { Assert.Throws<InvalidOperationException>(() => h.Write(A(Rel), SettingValue.Text("1"))); } finally { File.SetAttributes(f, FileAttributes.Normal); } Assert.Equal(Ini, File.ReadAllText(f, Encoding.Latin1));
+    }
+    [Fact] public void No_escribe_con_el_juego_abierto()
+    {
+        var me = System.Diagnostics.Process.GetCurrentProcess().ProcessName; var f = Put(Local, $@"{me}\Saved\Config\Windows\GameUserSettings.ini", Encoding.Latin1.GetBytes(Ini)); Assert.Contains("Cierra el juego", Assert.Throws<InvalidOperationException>(() => H.Write($"{f}|ScalabilityGroups|sg.ShadowQuality", SettingValue.Text("0"))).Message);
+    }
+}
