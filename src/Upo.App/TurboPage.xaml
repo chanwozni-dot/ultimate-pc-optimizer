@@ -1,0 +1,19 @@
+<Page x:Class="Upo.App.TurboPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:Upo.App">
+  <ScrollViewer><StackPanel Padding="32,24" Spacing="16" MaxWidth="1000">
+    <Grid ColumnSpacing="24"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel Spacing="4"><TextBlock Text="Modo máximo rendimiento" Style="{StaticResource H1}"/><TextBlock x:Name="Info" Style="{StaticResource Small}"/></StackPanel>
+      <Button x:Name="Toggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}" Click="OnToggle" MinWidth="180" MinHeight="44"/></Grid>
+    <TextBlock x:Name="Result" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    <Border Style="{StaticResource Card}"><StackPanel x:Name="Options" Spacing="8"><TextBlock Text="Qué hace en toda la PC" Style="{StaticResource H2}"/>
+      <CheckBox x:Name="BackgroundBox" IsChecked="True" Content="Frenar los programas de fondo y quitarles la RAM que no estén usando"/>
+      <CheckBox x:Name="PowerBox" IsChecked="True" Content="Energía al máximo rendimiento"/><TextBlock x:Name="PowerNote" Style="{StaticResource Small}" Margin="28,0,0,0"/>
+      <CheckBox x:Name="GameBox" IsChecked="True" IsEnabled="False" Content="Dar al juego prioridad sobre lo demás y terminar solo cuando lo cierres"/>
+      <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="Resolución de la pantalla" VerticalAlignment="Center"/><ComboBox x:Name="ResBox" MinWidth="220" AutomationProperties.Name="Resolución mientras juegas"/></StackPanel><TextBlock x:Name="ResNote" Style="{StaticResource Small}"/></StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Cerrar programas para liberar RAM" Style="{StaticResource H2}"/><TextBlock x:Name="AppsInfo" Style="{StaticResource Small}"/>
+      <ListView x:Name="Apps" SelectionMode="Multiple" MaxHeight="300" SelectionChanged="OnApps" AutomationProperties.Name="Programas que se pueden cerrar"><ListView.ItemTemplate><DataTemplate x:DataType="local:ModuleRow"><StackPanel Padding="0,6"><TextBlock Text="{x:Bind Name}"/><TextBlock Text="{x:Bind Status}" Style="{StaticResource Small}"/></StackPanel></DataTemplate></ListView.ItemTemplate></ListView>
+      <StackPanel Orientation="Horizontal" Spacing="8"><Button x:Name="AllApps" Content="Marcar todos" Click="OnAllApps"/><Button x:Name="RefreshApps" Content="Actualizar lista" Click="OnRefresh"/></StackPanel>
+      <CheckBox x:Name="ForceBox" Content="Forzar los que no se cierren solos (se pierde lo que no hayas guardado)"/></StackPanel></Border>
+    <Border x:Name="CeilingCard" Style="{StaticResource Card}" Visibility="Collapsed"><StackPanel Spacing="8"><TextBlock Text="Lo que más sumaría en este equipo" Style="{StaticResource H2}"/><TextBlock Text="Ningún programa puede hacerlo desde Windows." Style="{StaticResource Small}"/>
+      <ItemsControl x:Name="Ceiling"><ItemsControl.ItemTemplate><DataTemplate x:DataType="local:Row"><StackPanel Padding="0,8" Spacing="2"><TextBlock Text="{x:Bind Label}" TextWrapping="Wrap" FontWeight="SemiBold"/><TextBlock Text="{x:Bind Value}" Style="{StaticResource Small}"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></Border>
+  </StackPanel></ScrollViewer>
+</Page>

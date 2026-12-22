@@ -33,6 +33,21 @@ public sealed class AppState
     public double BackgroundPercent { get; private set; }
     public bool Applying { get => _applying; set { if (_applying == value) return; _applying = value; Changed?.Invoke(); } }
     public string? ScanMessage { get; private set; }
+    public Turbo Turbo { get; } = new(Turbo.DefaultPath);
+    public string? TurboLog { get; set; }
+    private Microsoft.UI.Xaml.DispatcherTimer? _turboTimer;
+    public async Task StartTurboAsync(TurboOptions o)
+    {
+        TurboLog = string.Join("\n", await Task.Run(() => Turbo.Start(o))); var busy = false;
+        _turboTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+        _turboTimer.Tick += async (_, _) => { if (busy) return; busy = true; try { if (await Task.Run(Turbo.Tick)) await StopTurboAsync("Cerraste el juego y el modo terminó."); } catch (Exception ex) { ErrorLog.Write("modo rendimiento", ex); } finally { busy = false; } };
+        _turboTimer.Start(); Changed?.Invoke();
+    }
+    public async Task StopTurboAsync(string message)
+    {
+        _turboTimer?.Stop(); _turboTimer = null; if (!Turbo.Active && !Turbo.Pending) return;
+        var p = await Task.Run(Turbo.Stop); TurboLog = message + (p.Count == 0 ? " Energía, prioridades y pantalla restauradas." : " Quedó algo sin restaurar: " + string.Join(" ", p)); Changed?.Invoke();
+    }
     public event Action? Changed;
 
     public AppState(Database? db, string? error) { Db = db; DbError = error; Engine = db is null ? null : new(Handlers, db, Native.IsElevated); }
@@ -49,13 +64,13 @@ public sealed class AppState
         {
             var modules = new Progress<ModuleResult>(m => { if (Scanning) { Progress[m.Id] = m; Changed?.Invoke(); } });
             var report = await Audit.RunAsync(modules, cts.Token);
-            if (old is not null) { var extra = old.Report.Modules.Where(m => report.Modules.All(x => x.Id != m.Id)).ToList(); var data = new AuditData(); data.Merge(old.Report.Data); data.Merge(report.Data); report = new(report.StartedAt, report.Duration, report.Elevated, [.. report.Modules, .. extra], data); }
+            if (old is not null) { var extra = old.Report.Modules.Where(m => report.Modules.All(x => x.Id != m.Id)).ToList(); var data = new AuditData(); data.Merge(old.Report.Data); data.Merge(report.Data); report = new(report.StartedAt, report.Duration, report.Elevated, report.Modules.Concat(extra).ToList(), data); }
             await PublishAsync(old?.Level ?? AuditLevel.Quick, report, old?.Sources); published = true;
             if (old is null && level != AuditLevel.Quick)
             {
                 if (level == AuditLevel.Specialized)
                 {
-                    Step("Midiendo el uso del equipo durante 60 s", 0); report = await AuditEngine.ExtendAsync(report, [new SamplingModule()], modules, cts.Token);
+                    Step("Midiendo el uso del equipo durante 60 s", 0); report = await AuditEngine.ExtendAsync(report, new IScanModule[] { new SamplingModule() }, modules, cts.Token);
                     await PublishAsync(AuditLevel.Quick, report, null);
                 }
                 Step("Descubriendo fuentes de información de Windows", 0);

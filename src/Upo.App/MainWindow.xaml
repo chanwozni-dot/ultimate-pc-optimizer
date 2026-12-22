@@ -2,6 +2,7 @@
   <NavigationView x:Name="Nav" Background="{StaticResource Page}" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" OpenPaneLength="230" SelectionChanged="OnNav" PaneTitle="Ultimate PC Optimizer">
     <NavigationView.MenuItems>
       <NavigationViewItem Content="Panel" Tag="Dashboard"><NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;"/></NavigationViewItem.Icon></NavigationViewItem>
+      <NavigationViewItem Content="Máximo rendimiento" Tag="Turbo"><NavigationViewItem.Icon><FontIcon Glyph="&#xE945;"/></NavigationViewItem.Icon></NavigationViewItem>
       <NavigationViewItem Content="Auditoría" Tag="Audit"><NavigationViewItem.Icon><FontIcon Glyph="&#xE9D9;"/></NavigationViewItem.Icon></NavigationViewItem>
       <NavigationViewItem Content="Fuentes de datos" Tag="Sources"><NavigationViewItem.Icon><FontIcon Glyph="&#xE964;"/></NavigationViewItem.Icon></NavigationViewItem>
       <NavigationViewItem Content="Optimizaciones" Tag="Optimizations"><NavigationViewItem.Icon><FontIcon Glyph="&#xE9F5;"/></NavigationViewItem.Icon></NavigationViewItem>

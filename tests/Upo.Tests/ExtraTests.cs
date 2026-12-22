@@ -156,48 +156,53 @@ public sealed class RealChangesTests(Xunit.Abstractions.ITestOutputHelper log)
     [DisposableMachineFact] public void El_punto_de_restauracion_informa_el_resultado_real() { var r = RestorePoints.Create("Ultimate PC Optimizer (prueba)"); log.WriteLine($"{r.State}: {r.Message}"); Assert.NotEqual(RestorePointState.NeedsAdmin, r.State); Assert.NotEmpty(r.Message); }
 }
 
-public sealed class GameConfigTests : IDisposable
+public sealed class TurboTests : IDisposable
 {
-    private readonly DirectoryInfo _dir = Directory.CreateTempSubdirectory("upo-cfg");
-    public void Dispose() => _dir.Delete(true);
-    private string Local => Path.Combine(_dir.FullName, "local"); private string Docs => Path.Combine(_dir.FullName, "docs");
-    private GameConfigHandler H => new(Local, Docs);
-    private string Put(string root, string rel, byte[] b) { var f = Path.Combine(root, rel); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllBytes(f, b); return f; }
-    private const string Rel = @"MundoPrueba\Saved\Config\Windows\GameUserSettings.ini";
-    private const string Ini = ";c\r\n[Otra]\r\nsg.ShadowQuality=4\r\n[ScalabilityGroups]\r\nsg.ResolutionQuality=100.000000\r\nsg.ShadowQuality=3\r\nsg.TextureQuality=3\r\nsg.EffectsQuality=0\r\n[Fin]\r\nNombre=\u00e1\r\n";
-    private static AuditReport Pc(double ram, long gb, bool integrated) { var m = new ModuleResult("m", "m", Category.Hardware); m.Add("mem.installed", "", ram, ""); m.Add("cpu.cores", "", 4, ""); m.Add("cpu.threads", "", 8, ""); var d = new AuditData(); d.Set<GpuInfo>([new("GPU", gb << 30, 0, 0x8086, integrated, "12_1", null, null)]); return new(DateTimeOffset.Now, TimeSpan.Zero, false, [m], d); }
-    private static GameDetails D(string f) => new(new("Mundo", "Steam", @"C:\J", null, null), "Unreal Engine", [], [], [], f, "SSD", false);
+    private readonly DirectoryInfo _dir = Directory.CreateTempSubdirectory("upo-turbo"); private readonly List<System.Diagnostics.Process> _own = [];
+    public void Dispose() { foreach (var p in _own) { if (!p.HasExited) p.Kill(); p.Dispose(); } Thread.Sleep(300); _dir.Delete(true); }
+    private string State => Path.Combine(_dir.FullName, "estado.json");
+    /// <summary>Un proceso propio de la prueba, copiado a una carpeta que hace de instalación.</summary>
+    private System.Diagnostics.Process Child(string folder)
+    {
+        var d = Directory.CreateDirectory(Path.Combine(_dir.FullName, folder)); var exe = Path.Combine(d.FullName, folder + ".exe"); File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), exe, true);
+        var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "-n 60 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!; _own.Add(p); Thread.Sleep(400); return p;
+    }
+    private static TurboOptions None(params string[] games) => new([], false, false, false, false, null, games);
 
-    [Theory, InlineData(false), InlineData(true)] public async Task Aplica_y_revierte_sin_alterar_nada_mas(bool utf16)
+    [Fact] public void Solo_ofrece_programas_que_se_pueden_tocar()
     {
-        byte[] original = utf16 ? [0xFF, 0xFE, .. Encoding.Unicode.GetBytes(Ini)] : Encoding.Latin1.GetBytes(Ini); var f = Put(Local, Rel, original); var h = H; var db = new Database(Path.Combine(_dir.FullName, "a.db")); var e = new ExecutionEngine(new([h]), db, () => false);
-        Assert.Equal(GamePreset.Performance, GamePresets.Recommended(Pc(8, 0, true))); var o = GamePresets.Build(D(f), GamePreset.Performance, Pc(8, 0, true), h)!; Assert.Equal(3, o.Changes.Count);
-        var r = await e.ExecuteAsync(e.Prepare([o]), false); Assert.Equal(OperationStatus.Applied, Assert.Single(r.Items).Status);
-        var t = File.ReadAllText(f, utf16 ? Encoding.Unicode : Encoding.Latin1); Assert.Contains("[Otra]\r\nsg.ShadowQuality=4", t); Assert.Contains("sg.ResolutionQuality=60.000000\r\nsg.ShadowQuality=0\r\nsg.TextureQuality=0\r\nsg.EffectsQuality=0\r\n[Fin]\r\nNombre=\u00e1\r\n", t);
-        Assert.Equal(FindingState.AlreadyOptimal, GamePresets.Build(D(f), GamePreset.Performance, Pc(8, 0, true), h)!.State);
-        Assert.All(await e.RevertAsync(db.Entries(r.SessionId!)), x => Assert.Equal(OperationStatus.Reverted, x.Status)); Assert.Equal(original, File.ReadAllBytes(f)); Assert.Single(Directory.GetFiles(Path.GetDirectoryName(f)!));
+        var a = Child("programa"); var g = Child("juego"); var folder = Path.GetDirectoryName(g.MainModule!.FileName)!; var l = Turbo.Apps([folder]);
+        Assert.Contains(l, x => x.Pids.Contains(a.Id)); Assert.DoesNotContain(l, x => x.Pids.Contains(g.Id) || x.Pids.Contains(Environment.ProcessId)); Assert.DoesNotContain(l, x => x.Path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\", StringComparison.OrdinalIgnoreCase) || x.Name is "steam" or "Discord" || Vendors.IsProtected(x.Name, x.Path, x.Company));
     }
-    [Fact] public void Rendimiento_nunca_sube_y_calidad_respeta_la_memoria()
+    [Fact] public void Cerrar_no_fuerza_salvo_que_se_pida()
     {
-        var f = Put(Local, Rel, Encoding.Latin1.GetBytes(Ini.Replace("ShadowQuality=3", "ShadowQuality=0"))); Assert.DoesNotContain(GamePresets.Build(D(f), GamePreset.Performance, Pc(16, 8, false), H)!.Changes, c => c.Address.EndsWith("ShadowQuality") || c.Address.EndsWith("ResolutionQuality"));
-        Assert.DoesNotContain(GamePresets.Build(D(f), GamePreset.Balanced, Pc(16, 8, false), H)!.Changes, c => c.Address.EndsWith("ShadowQuality") || c.Address.EndsWith("EffectsQuality"));
-        var q = GamePresets.Build(D(f), GamePreset.Quality, Pc(16, 4, false), H)!; Assert.Equal("1", q.Changes.Single(c => c.Address.EndsWith("TextureQuality")).Desired.Data); Assert.Equal("3", q.Changes.Single(c => c.Address.EndsWith("ShadowQuality")).Desired.Data);
+        var p = Child("sinventana"); var app = Turbo.Apps([]).Single(x => x.Pids.Contains(p.Id)); Assert.Equal(["sinventana"], Turbo.Close([app], false)); Assert.False(p.HasExited); Assert.Empty(Turbo.Close([app], true)); Assert.True(p.WaitForExit(2000));
     }
-    [Fact] public void Gta_y_rocket_league_conservan_su_formato()
+    [Fact] public void Restaura_tras_un_cierre_inesperado_y_no_toca_un_pid_reutilizado()
     {
-        var g = Put(Docs, GameConfigHandler.GtaPath, Encoding.UTF8.GetBytes("<Settings>\n <graphics>\n  <ShadowQuality value=\"3\" />\n  <CityDensity value=\"1.000000\" />\n  <UltraShadows_Enabled value=\"true\" />\n </graphics>\n <video><ShadowQuality value=\"9\" /></video>\n</Settings>"));
-        var h = H; foreach (var c in GamePresets.Build(D(g), GamePreset.Performance, Pc(8, 0, true), h)!.Changes) h.Write(c.Address, c.Desired); Assert.Equal("<Settings>\n <graphics>\n  <ShadowQuality value=\"1\" />\n  <CityDensity value=\"0.500000\" />\n  <UltraShadows_Enabled value=\"false\" />\n </graphics>\n <video><ShadowQuality value=\"9\" /></video>\n</Settings>", File.ReadAllText(g));
-        var r = Put(Docs, GameConfigHandler.RocketPath, Encoding.UTF8.GetBytes("[SystemSettings]\r\nBloom=True\r\nDetailMode=2\r\n[SystemSettingsMobile]\r\nBloom=True\r\n")); foreach (var c in GamePresets.Build(D(r), GamePreset.Performance, Pc(8, 0, true), h)!.Changes) h.Write(c.Address, c.Desired); Assert.Equal("[SystemSettings]\r\nBloom=False\r\nDetailMode=0\r\n[SystemSettingsMobile]\r\nBloom=True\r\n", File.ReadAllText(r));
+        var p = Child("fondo"); var q = Child("otro"); p.PriorityClass = q.PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; const int normal = (int)System.Diagnostics.ProcessPriorityClass.Normal;
+        File.WriteAllText(State, JsonSerializer.Serialize(new TurboState(DateTimeOffset.Now, null, null, null, null, false, [new(p.Id, p.StartTime.Ticks, normal), new(q.Id, 1, normal)]))); var t = new Turbo(State);
+        Assert.True(t.Pending); Assert.Empty(t.Stop()); p.Refresh(); q.Refresh(); Assert.Equal(System.Diagnostics.ProcessPriorityClass.Normal, p.PriorityClass); Assert.Equal(System.Diagnostics.ProcessPriorityClass.BelowNormal, q.PriorityClass); Assert.False(t.Pending);
     }
-    [Fact] public void Rechaza_destinos_valores_y_archivos_no_previstos()
+    [Fact] public void Detecta_cuando_el_juego_se_abre_y_se_cierra()
     {
-        var h = H; string A(string p, string s = "ScalabilityGroups", string k = "sg.ShadowQuality") => $"{Path.Combine(Local, p)}|{s}|{k}"; Assert.True(h.IsAllowed(A(Rel)));
-        foreach (var bad in new[] { A(@"VALORANT\Saved\Config\Windows\GameUserSettings.ini"), A(@"X\Saved\Config\Windows\Engine.ini"), A(@"X\..\..\Saved\Config\Windows\GameUserSettings.ini"), A(Rel, "Otra"), A(Rel, k: "sg.Otra"), A(Rel, k: "ShadowQuality"), @"C:\Windows\win.ini|ScalabilityGroups|sg.ShadowQuality", "x" }) Assert.False(h.IsAllowed(bad), bad);
-        var f = Put(Local, Rel, Encoding.Latin1.GetBytes(Ini)); foreach (var v in new[] { "1\r\nX=2", "", "99999", "a" }) Assert.Throws<InvalidOperationException>(() => h.Write(A(Rel), SettingValue.Text(v)));
-        File.SetAttributes(f, FileAttributes.ReadOnly); try { Assert.Throws<InvalidOperationException>(() => h.Write(A(Rel), SettingValue.Text("1"))); } finally { File.SetAttributes(f, FileAttributes.Normal); } Assert.Equal(Ini, File.ReadAllText(f, Encoding.Latin1));
+        var t = new Turbo(State); var folder = Path.Combine(_dir.FullName, "partida"); t.Start(None(folder)); Assert.True(t.Active); Assert.True(File.Exists(State)); Assert.False(t.Tick());
+        var g = Child("partida"); Assert.False(t.Tick()); Assert.True(t.GameSeen); g.Kill(); g.WaitForExit(); Thread.Sleep(200); Assert.True(t.Tick()); Assert.Empty(t.Stop()); Assert.False(t.Active); Assert.False(File.Exists(State));
     }
-    [Fact] public void No_escribe_con_el_juego_abierto()
+    [Fact] public void La_vigilancia_casi_no_consume()
     {
-        var me = System.Diagnostics.Process.GetCurrentProcess().ProcessName; var f = Put(Local, $@"{me}\Saved\Config\Windows\GameUserSettings.ini", Encoding.Latin1.GetBytes(Ini)); Assert.Contains("Cierra el juego", Assert.Throws<InvalidOperationException>(() => H.Write($"{f}|ScalabilityGroups|sg.ShadowQuality", SettingValue.Text("0"))).Message);
+        var t = new Turbo(State); t.Start(None(@"Z:\nada")); t.Tick(); var c = System.Diagnostics.Stopwatch.StartNew(); for (var i = 0; i < 10; i++) t.Tick(); Assert.True(c.ElapsedMilliseconds < 1000, $"{c.ElapsedMilliseconds} ms"); t.Stop();
+    }
+    [Fact] public void Explica_los_frenos_de_los_graficos_integrados()
+    {
+        var m = new ModuleResult("m", "m", Category.Hardware); m.Add("mem.installed", "", 16.0, ""); var d = new AuditData(); d.Set<GpuInfo>([new("Radeon", 512L << 20, 0, 0x1002, true, "12_1", null, null)]); d.Set<MemoryStick>([new("A", 16L << 30, 2133, 3200)]);
+        var l = HardwareCeiling.Of(new(DateTimeOffset.Now, TimeSpan.Zero, false, [m], d)); Assert.Equal(4, l.Count); Assert.Contains("un solo módulo", l[0].Title); Assert.Contains("XMP", l[1].Detail); Assert.Contains("UMA", l[2].Detail);
+    }
+    [DisposableMachineFact] public void Aplica_energia_fondo_y_resolucion_y_lo_restaura()
+    {
+        var a = Child("fondo"); var scheme = Native.ActiveScheme(); var res = Turbo.Current(); var lower = Turbo.LowerResolutions(); var t = new Turbo(State);
+        var log = t.Start(new([], false, true, false, true, lower.Count > 0 ? lower[^1] : null, [])); foreach (var x in log) Console.WriteLine("turbo: " + x); Console.WriteLine($"turbo: resoluciones {lower.Count}, plan {Native.SchemeName(Native.ActiveScheme())}");
+        a.Refresh(); Assert.Equal(System.Diagnostics.ProcessPriorityClass.BelowNormal, a.PriorityClass); if (lower.Count > 0) Assert.Equal(lower[^1], Turbo.Current()); Assert.DoesNotContain(log, x => x.Contains("no se pudo"));
+        Assert.Empty(t.Stop()); a.Refresh(); Assert.Equal(System.Diagnostics.ProcessPriorityClass.Normal, a.PriorityClass); Assert.Equal(scheme, Native.ActiveScheme()); Assert.Equal(res, Turbo.Current());
     }
 }

@@ -10,7 +10,7 @@ Descarga el archivo `-setup.exe` de [Releases](https://github.com/chanwozni-dot/
 
 - Analiza hardware, Windows, procesos, servicios, inicio, almacenamiento, red y juegos, en tres niveles de profundidad.
 - Aplica solo los cambios que marcas. Guarda el valor original, comprueba el resultado y permite deshacerlo.
-- Configura los gráficos de tus juegos según el equipo, también sin placa dedicada (Unreal Engine, GTA V Legacy y Rocket League).
+- Modo máximo rendimiento para toda la PC mientras juegas: libera RAM, frena los programas de fondo, sube la energía y puede bajar la resolución de la pantalla. Al terminar restaura lo que cambió.
 - Compara tus juegos con el equipo y mide FPS reales y uso del sistema antes y después.
 - Resume por dónde empezar sin internet. Consultar a Claude es opcional y usa tu propia clave.
 

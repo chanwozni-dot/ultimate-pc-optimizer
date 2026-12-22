@@ -139,5 +139,5 @@ public sealed class PowerSchemeHandler : ISettingHandler
 
 public static class WindowsHandlers
 {
-    public static SettingHandlers Create() => new([new RegistryHandler(), new VisualEffectHandler(), new PowerSchemeHandler(), new DirectXTokenHandler(), new TaskHandler(), new ServiceStartHandler(), new CpuMaxHandler(), new GameConfigHandler()]);
+    public static SettingHandlers Create() => new([new RegistryHandler(), new VisualEffectHandler(), new PowerSchemeHandler(), new DirectXTokenHandler(), new TaskHandler(), new ServiceStartHandler(), new CpuMaxHandler()]);
 }

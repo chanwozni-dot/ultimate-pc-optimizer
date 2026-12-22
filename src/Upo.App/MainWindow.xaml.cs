@@ -18,7 +18,7 @@ public sealed partial class MainWindow : Window
     private void OnNav(NavigationView s, NavigationViewSelectionChangedEventArgs e)
     {
         if (e.SelectedItem is not NavigationViewItem { Tag: string tag }) return;
-        Host.Navigate(tag switch { "Audit" => typeof(AuditPage), "Sources" => typeof(SourcesPage), "Optimizations" => typeof(OptimizationsPage), "History" => typeof(HistoryPage), "Settings" => typeof(SettingsPage), "Games" => typeof(GamesPage), "Measure" => typeof(MeasurePage), "Assistant" => typeof(AssistantPage), _ => typeof(DashboardPage) });
+        Host.Navigate(tag switch { "Audit" => typeof(AuditPage), "Sources" => typeof(SourcesPage), "Optimizations" => typeof(OptimizationsPage), "History" => typeof(HistoryPage), "Settings" => typeof(SettingsPage), "Games" => typeof(GamesPage), "Turbo" => typeof(TurboPage), "Measure" => typeof(MeasurePage), "Assistant" => typeof(AssistantPage), _ => typeof(DashboardPage) });
         Host.BackStack.Clear();
     }
 }

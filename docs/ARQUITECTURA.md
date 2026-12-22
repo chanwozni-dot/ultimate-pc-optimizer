@@ -25,7 +25,8 @@ Upo.App (WinUI 3)    Upo.Cli (auditoría en consola)
 ## Juegos, medición, asistente y actualizaciones
 
 - `GameInspector` lee la carpeta del juego: motor, tecnologías, antitrampas y configuración de Unreal. `GameAdvisor` lo compara con el equipo. No puntúa modelos de procesador o gráfica ni predice FPS.
-- `GamePresets` convierte un nivel gráfico en cambios y `GameConfigHandler` los escribe en la configuración del usuario. Solo admite tres formatos conocidos y valores que ya existen, no escribe con el juego abierto y usa el mismo diario y reversión que el resto.
+- `Turbo` aplica cambios temporales a todo el equipo: cierre de los programas elegidos, EcoQoS y prioridad en los de fondo, energía y resolución. Guarda el estado previo en `modo-rendimiento.json` antes de cada cambio y lo restaura al terminar, o en el siguiente arranque si hubo un cierre inesperado. Con gráficos integrados no fuerza la CPU, porque comparten el límite de energía. No toca seguridad, audio, controladores, chat de voz, servicios ni tiendas de juegos.
+- `HardwareCeiling` muestra lo que solo se arregla en la BIOS o con hardware: doble canal, XMP y memoria reservada.
 - `PresentTrace` mide fotogramas con los eventos ETW de DirectX. No se inyecta en el juego. Requiere administrador y no cubre siempre Vulkan ni OpenGL.
 - `SystemSampler` mide CPU, memoria, disco e interrupciones durante 60 s. `Measurements.Compare` solo habla de mejora si la diferencia supera la variación medida.
 - `Diagnosis` prepara el resumen local y el JSON del asistente. `ClaudeAdvisor` no declara herramientas y descarta los identificadores ajenos al catálogo. La persona ve el contenido exacto y lo confirma antes de cada envío.
@@ -50,7 +51,6 @@ Upo.App (WinUI 3)    Upo.Cli (auditoría en consola)
 | Una fuente de datos | Un `ISourceConnector` registrado en `DiscoveryEngine.CreateDefault`, o una línea en `RegistryConnector.Areas` |
 | Un valor de Registro alterado | Una línea en `ConfigChecks.All`. Crea la lectura, la regla y, si indicas `Default`, la opción de restaurarlo |
 | Una regla o correlación | Un `Rule` en `SystemRules` o `SoftwareRules` |
-| Un juego con formato propio | Ruta y claves en `GameConfigHandler`, niveles en `GamePresets` |
 | Un tipo de cambio nuevo | Un `ISettingHandler` con lista cerrada, en `WindowsHandlers.Create` |
 
 Documenta la fuente y añade una prueba.

@@ -18,7 +18,7 @@ public static class GameInspector
         ["sg.GlobalIlluminationQuality"] = "Iluminación global", ["sg.ReflectionQuality"] = "Reflejos", ["sg.PostProcessQuality"] = "Posprocesado", ["sg.TextureQuality"] = "Texturas", ["sg.EffectsQuality"] = "Efectos", ["sg.FoliageQuality"] = "Vegetación", ["sg.ShadingQuality"] = "Sombreado"
     };
 
-    public static GameDetails Inspect(GameInfo g, IReadOnlyList<DiskInfo>? disks, CancellationToken ct = default, string? localAppData = null, string? documents = null)
+    public static GameDetails Inspect(GameInfo g, IReadOnlyList<DiskInfo>? disks, CancellationToken ct = default, string? localAppData = null)
     {
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var ext = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var cheat = new SortedSet<string>(); var projects = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var n = 0; var partial = false;
         foreach (var f in Directory.EnumerateFiles(g.Folder, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 8, AttributesToSkip = FileAttributes.ReparsePoint }))
@@ -31,9 +31,6 @@ public static class GameInspector
         }
         var engine = files.Contains("UnityPlayer.dll") ? "Unity" : projects.Count > 0 ? "Unreal Engine" : files.Contains("engine2.dll") ? "Source 2" : files.Contains("gameinfo.txt") ? "Source" : files.Contains("re_chunk_000.pak") ? "RE Engine" : files.Contains("REDprelauncher.exe") ? "REDengine" : files.Any(x => x.StartsWith("Engine.BuildInfo", StringComparison.OrdinalIgnoreCase)) ? "Frostbite" : files.Contains("data.win") ? "GameMaker" : ext.Contains(".rpf") ? "RAGE" : ext.Contains(".ba2") || ext.Contains(".bsa") ? "Creation Engine" : ext.Contains(".pck") ? "Godot" : null;
         var (path, settings) = engine == "Unreal Engine" ? Unreal(projects, localAppData ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) : (null, []);
-        // Estos dos guardan sus opciones en Documentos, con un formato propio conocido.
-        var own = files.Contains("GTA5.exe") ? Upo.Windows.GameConfigHandler.GtaPath : files.Contains("RocketLeague.exe") ? Upo.Windows.GameConfigHandler.RocketPath : null;
-        if (path is null && own is not null && Path.Combine(documents ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), own) is var o && File.Exists(o)) path = o;
         var letter = Path.GetPathRoot(g.Folder)?[..1]; var disk = letter is null ? null : disks?.FirstOrDefault(d => d.Letters.Any(l => l.StartsWith(letter, StringComparison.OrdinalIgnoreCase)));
         return new(g, engine, Tech.Where(t => files.Contains(t.File)).Select(t => t.Name).Distinct().ToList(), [.. cheat], settings, path, disk?.Media, partial);
     }
