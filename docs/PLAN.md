@@ -16,6 +16,6 @@
 | 12. Pruebas en otros equipos | Parcial | Automáticas en Windows Server 2022 y 2025, además del equipo de desarrollo. Faltan Windows 10, portátiles, gráficos híbridos, NVIDIA e Intel |
 | Modo máximo rendimiento | Hecha | Falta medir los FPS que gana en un equipo real con gráficos integrados |
 | Simulacro de Cyberpunk 2077 | Hecha | Los FPS salvo el dato de partida son estimaciones. Falta contrastarlas en un equipo real |
-| CPU y GPU | Hecha | La lectura de NVIDIA se probó con un controlador simulado, no con una placa real. Falta usar el detector de límites en un juego |
+| CPU y GPU | Hecha | La lectura de NVIDIA se probó con un controlador simulado, no con una placa real. Falta usar el detector de límites en un juego y probar el cambio de frecuencia en una pantalla que admita más |
 | 100 opciones como mínimo | Hecha | Una prueba lo comprueba en el análisis rápido. Cuenta lo ya optimizado; excluye lo incompatible |
 | Perfil personalizado | Pendiente | Hoy se eligen los cambios uno a uno, sin guardar la selección como perfil |

@@ -68,14 +68,15 @@ public sealed class CpuGpuProvider : IOptimizationProvider
         }
     }
 
+    private static OptimizationDefinition ModeCard(string heat) => D("power-mode", "Modo de energía: Máximo rendimiento", Category.Cpu, "El plan Equilibrado tiene un control propio para inclinarlo hacia el rendimiento.", "El procesador sube antes de frecuencia, sin forzarlo siempre al máximo.", heat, "El mismo control de Configuración > Sistema > Energía.", "https://learn.microsoft.com/windows-hardware/customize/desktop/customize-power-slider", BenefitLevel.Moderate, evidence: Evidence.Community);
     /// <summary>Con el plan Equilibrado manda el «Modo de energía» de Configuración, así que se ajusta ese.</summary>
     private static Core.Optimization? Mode(AuditReport a, SettingHandlers handlers, bool laptop, string heat)
     {
+        if (a.Flag("power.ac") != true) return new(ModeCard(heat), FindingState.DoNotModify, "Con batería", "Sin cambios", "El equipo usa la batería. Conéctalo a la corriente y vuelve a analizar.", []);
         SettingValue v; try { v = handlers.Get("power-mode", "active").Read("active"); } catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or EntryPointNotFoundException) { return null; }
-        var def = D("power-mode", "Modo de energía: Máximo rendimiento", Category.Cpu, "El plan Equilibrado tiene un control propio para inclinarlo hacia el rendimiento.", "El procesador sube antes de frecuencia, sin forzarlo siempre al máximo.", heat, "El mismo control de Configuración > Sistema > Energía.", "https://learn.microsoft.com/windows-hardware/customize/desktop/customize-power-slider", BenefitLevel.Moderate, evidence: Evidence.Community);
+        var def = ModeCard(heat);
         var now = Guid.TryParse(v.Data, out var g) && g == Best ? "Máximo rendimiento" : g == Guid.Empty ? "Equilibrado" : "Mejor eficiencia";
         if (g == Best) return new(def, FindingState.AlreadyOptimal, now, now, "Ya está en Máximo rendimiento.", []);
-        if (a.Flag("power.ac") != true) return new(def, FindingState.DoNotModify, now, "Sin cambios", "El equipo usa la batería. Conéctalo a la corriente y vuelve a analizar.", []);
         return new(def, FindingState.Opportunity, now, "Máximo rendimiento", "También sirve con gráficos integrados: reparte la energía según la carga.", [new("power-mode", "active", v, SettingValue.Guid(Best))], !laptop);
     }
 }

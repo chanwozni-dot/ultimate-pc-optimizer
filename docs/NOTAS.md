@@ -10,4 +10,4 @@ Nueva sección CPU y GPU, y muchas más opciones.
 
 La mejora depende del equipo y puede ser nula si Windows ya está bien configurado. No hay overclock ni cambios de voltaje.
 
-El instalador no tiene firma digital, así que SmartScreen puede mostrar un aviso. No se ha probado en Windows 10, portátiles ni gráficas NVIDIA o Intel reales.
+El instalador no tiene firma digital, así que SmartScreen puede mostrar un aviso. No se ha probado en Windows 10, portátiles ni gráficas NVIDIA o Intel reales. Tampoco se ha probado el cambio de frecuencia en una pantalla que admita más de la que usa.

@@ -15,14 +15,16 @@ public sealed partial class HardwarePage : Page
 {
     private static AppState S => App.State;
     private static CancellationTokenSource? _work;
+    /// <summary>El trabajo es único, pero la página se crea de nuevo al volver: avisa a la que esté a la vista.</summary>
+    private static event Action? WorkChanged;
     private CancellationTokenSource? _live;
     private SelectionModel? _model;
 
     public HardwarePage()
     {
         InitializeComponent();
-        Loaded += (_, _) => { S.Changed += Bind; Bind(); Last(); _live = new(); _ = Live(_live.Token); };
-        Unloaded += (_, _) => { S.Changed -= Bind; if (_model is not null) _model.Changed -= Buttons; _model = null; _live?.Cancel(); _work?.Cancel(); };
+        Loaded += (_, _) => { S.Changed += Bind; WorkChanged += Buttons; Bind(); Last(); _live = new(); _ = Live(_live.Token); };
+        Unloaded += (_, _) => { S.Changed -= Bind; WorkChanged -= Buttons; if (_model is not null) _model.Changed -= Buttons; _model = null; _live?.Cancel(); _work?.Cancel(); };
     }
     private const string None = "No disponible";
     private static string F(double? v, string format, string unit) => v is { } x ? x.ToString(format) + " " + unit : None;
@@ -55,11 +57,11 @@ public sealed partial class HardwarePage : Page
     // ---- Trabajo en curso: solo uno a la vez ----
     private async Task Run(ProgressBar bar, TextBlock text, Func<CancellationToken, Task> work)
     {
-        if (_work is not null) return; using var cts = _work = new(); bar.Value = 0; bar.Visibility = Visibility.Visible; Buttons();
+        if (_work is not null) return; using var cts = _work = new(); bar.Value = 0; bar.Visibility = Visibility.Visible; WorkChanged?.Invoke();
         try { await work(cts.Token); }
         catch (OperationCanceledException) { text.Text = "Cancelado. No se guardó nada."; }
         catch (Exception ex) { ErrorLog.Write("cpu y gpu", ex); text.Text = "No se pudo completar: " + (ex is InvalidOperationException ? ex.Message : ModuleResult.Describe(ex)); }
-        finally { _work = null; bar.Visibility = Visibility.Collapsed; Buttons(); }
+        finally { _work = null; bar.Visibility = Visibility.Collapsed; WorkChanged?.Invoke(); }
     }
     private void OnStop(object s, RoutedEventArgs e) => _work?.Cancel();
 

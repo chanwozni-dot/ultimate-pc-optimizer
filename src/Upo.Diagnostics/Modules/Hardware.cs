@@ -104,8 +104,8 @@ public sealed class GpuModule : IScanModule
             var gpus = Dxgi.Enumerate().Where(a => !a.Software).DistinctBy(a => (a.Name, a.DeviceId, a.Dedicated)).Select(a =>
             {
                 var d = drivers.FirstOrDefault(x => x.Str("Name") == a.Name);
-                // DXGI no distingue integrada/dedicada: se estima por fabricante y memoria propia.
-                var integrated = a.Dedicated < 2L << 30 && (a.VendorId is 0x8086 or 0x1002 || a.Dedicated < 512L << 20);
+                // Direct3D dice si comparte la RAM. Si no responde, se estima por fabricante y memoria propia.
+                var integrated = a.Unified ?? (a.Dedicated < 2L << 30 && (a.VendorId is 0x8086 or 0x1002 || a.Dedicated < 512L << 20));
                 var date = d?.Str("DriverDate");
                 return new GpuInfo(a.Name, a.Dedicated, a.Shared, a.VendorId, integrated, a.FeatureLevel, d?.Str("DriverVersion"), date?.Length >= 8 ? $"{date[6..8]}/{date[4..6]}/{date[..4]}" : null);
             }).ToList();
@@ -117,7 +117,7 @@ public sealed class GpuModule : IScanModule
                 r.Add(p + "name", "GPU", g.Name, "DXGI");
                 r.Add(p + "vram", "VRAM dedicada", Files.Gb(g.DedicatedBytes), "DXGI", "GB");
                 r.Add(p + "shared", "Memoria compartida máxima", Files.Gb(g.SharedBytes), "DXGI", "GB");
-                r.Add(p + "type", "Tipo (estimado)", g.IsIntegratedHeuristic ? "Integrada" : "Dedicada", "Estimación por fabricante y VRAM");
+                r.Add(p + "type", "Tipo", g.IsIntegratedHeuristic ? "Integrada" : "Dedicada", "Direct3D 11, o estimación por fabricante y VRAM");
                 r.Add(p + "fl", "Nivel Direct3D 12", g.FeatureLevel, "D3D12CreateDevice (comprobación)");
                 r.Add(p + "driver", "Controlador", g.Driver is null ? null : $"{g.Driver} ({g.DriverDate})", "CIM Win32_VideoController");
             }

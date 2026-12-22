@@ -29,7 +29,7 @@ Upo.App (WinUI 3)    Upo.Cli (auditoría en consola)
 - `LiveSensors` lee CPU, gráfica y memoria con contadores de Windows y `GpuSensor` (D3DKMT). En NVIDIA, `Nvml` usa la biblioteca de su controlador, solo para leer. Un sensor ausente se muestra como no disponible.
 - `Bottleneck` interpreta 45 s de lecturas con el juego abierto. Mira el hilo más cargado, porque Windows lo cambia de núcleo. Sus umbrales son prácticos, no oficiales.
 - `HardwareBench` ejecuta una carga fija en CPU y en la gráfica (Direct3D 11). Sirve para comparar el equipo consigo mismo.
-- `ApplyFlow` es el único camino de la interfaz para aplicar cambios. Si cambia la frecuencia de una pantalla y nadie confirma en 15 s, la restaura.
+- `ApplyFlow` es el único camino de la interfaz para aplicar cambios. Subir la frecuencia de una pantalla es temporal: solo se guarda al confirmar. Sin respuesta en 15 s se restaura, y si la aplicación se cierra lo hace Windows.
 - `HardwareCeiling` muestra lo que solo se arregla en la BIOS o con hardware: doble canal, XMP y memoria reservada.
 - `PresentTrace` mide fotogramas con los eventos ETW de DirectX. No se inyecta en el juego. Requiere administrador y no cubre siempre Vulkan ni OpenGL.
 - `SystemSampler` mide CPU, memoria, disco e interrupciones durante 60 s. `Measurements.Compare` solo habla de mejora si la diferencia supera la variación medida.

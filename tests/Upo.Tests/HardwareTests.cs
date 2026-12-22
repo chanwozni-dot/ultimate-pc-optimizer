@@ -71,6 +71,22 @@ public sealed class HardwareTests
         Assert.Equal(Limit.Unknown, Bottleneck.Judge([S(98, 70)]).Limit); Assert.NotEmpty(J(S(60, 97)).ForQuality); Assert.Equal(2, J(S(98, 70, temp: 95, limit: 80)).Warnings.Count);
     }
 
+    [Fact] public void Un_instante_con_poca_RAM_no_basta_para_culparla()
+    {
+        static HardwareSample R(double free, double total) => new(40, 70, 4, 100, 98, null, null, 60, null, null, 4, 8, free, total);
+        Assert.Equal(Limit.Gpu, Bottleneck.Judge([R(0.3, 16), .. Enumerable.Repeat(R(6, 16), 9)]).Limit); Assert.Equal(Limit.Gpu, J(R(3, 64)).Limit); Assert.Equal(Limit.Memory, J(R(1, 64)).Limit);
+    }
+    [Fact] public void Si_el_juego_oculta_sus_hilos_no_afirma_que_sobra_margen()
+    {
+        Assert.Equal(Limit.Unknown, J(S(60, 50) with { GameThread = false }).Limit); Assert.Equal(Limit.Headroom, J(S(60, 50) with { GameThread = true }).Limit); Assert.Equal(Limit.Gpu, J(S(98, 50) with { GameThread = false }).Limit);
+        Assert.Equal(Limit.Headroom, Bottleneck.Judge([S(60, 50) with { GameThread = false }, .. Enumerable.Repeat(S(60, 50) with { GameThread = true }, 9)]).Limit);
+    }
+    /// <summary>WARP dibuja con el procesador, así que siempre comparte la RAM: comprueba la consulta sin depender de la gráfica.</summary>
+    [Fact] public void Direct3D_dice_si_la_grafica_comparte_la_RAM()
+    {
+        Assert.True(Upo.Windows.Dxgi.Unified(0)); foreach (var a in Upo.Windows.Dxgi.Enumerate()) Console.WriteLine($"{a.Name}: {a.Unified}");
+    }
+
     // ---- Medición real ----
     [Fact] public void Los_sensores_leen_valores_posibles()
     {

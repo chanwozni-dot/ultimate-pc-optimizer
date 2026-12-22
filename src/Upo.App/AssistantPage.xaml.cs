@@ -48,7 +48,7 @@ public sealed partial class AssistantPage : Page
     private void OnForgetKey(object s, RoutedEventArgs e) { try { Secrets.Forget(); Notice.Text = "Clave eliminada de este equipo."; } catch (Exception ex) { ErrorLog.Write("credenciales", ex); Notice.Text = "Windows no permitió eliminar la clave."; } Render(); }
     private async void OnReview(object s, RoutedEventArgs e)
     {
-        if (_busy || S.Summary is not { } sum) return;
+        if (_busy || S.Applying || S.Summary is not { } sum) return;
         _busy = true; Render();
         try
         {

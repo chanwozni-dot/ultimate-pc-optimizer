@@ -1,7 +1,7 @@
 namespace Upo.Core;
 
-/// <summary>Una lectura del equipo. null = Windows o el controlador no publican ese dato.</summary>
-public sealed record HardwareSample(double Cpu, double TopCore, double? CpuGhz, double? CpuLimit, double? Gpu, double? GpuMhz, double? GpuMaxMhz, double? GpuTemp, double? GpuPower, double? FanRpm, double? VramGb, double? VramTotalGb, double RamFreeGb, double RamTotalGb, string? GpuLimited = null);
+/// <summary>Una lectura del equipo. GameThread: false si hay un juego y no deja leer sus hilos. null = Windows o el controlador no publican ese dato.</summary>
+public sealed record HardwareSample(double Cpu, double TopCore, double? CpuGhz, double? CpuLimit, double? Gpu, double? GpuMhz, double? GpuMaxMhz, double? GpuTemp, double? GpuPower, double? FanRpm, double? VramGb, double? VramTotalGb, double RamFreeGb, double RamTotalGb, string? GpuLimited = null, bool? GameThread = null);
 public enum Limit { Unknown, NoLoad, Gpu, Cpu, Memory, Vram, Headroom }
 public sealed record BottleneckResult(Limit Limit, string Title, string Detail, IReadOnlyList<string> ForFps, IReadOnlyList<string> ForQuality, IReadOnlyList<string> Warnings);
 
@@ -14,7 +14,7 @@ public static class Bottleneck
     public static BottleneckResult Judge(IReadOnlyList<HardwareSample> s)
     {
         if (s.Count < 5) return new(Limit.Unknown, "Faltan datos", "Hacen falta al menos cinco lecturas.", [], [], []);
-        var gpu = M(s, x => x.Gpu); var core = M(s, x => x.TopCore)!.Value; var cpu = M(s, x => x.Cpu)!.Value; var free = s.Min(x => x.RamFreeGb); var ram = s[0].RamTotalGb; var temp = s.Max(x => x.GpuTemp);
+        var gpu = M(s, x => x.Gpu); var core = M(s, x => x.TopCore)!.Value; var cpu = M(s, x => x.Cpu)!.Value; var free = s.Select(x => x.RamFreeGb).Order().ElementAt(s.Count / 5); var ram = s[0].RamTotalGb; var temp = s.Max(x => x.GpuTemp);
         var vram = M(s, x => x.VramTotalGb > 0 ? 100 * x.VramGb / x.VramTotalGb : null); var limit = M(s, x => x.CpuLimit); var clock = M(s, x => x.GpuMaxMhz > 0 ? 100 * x.GpuMhz / x.GpuMaxMhz : null);
         var warn = new List<string>();
         if (temp >= 90) warn.Add($"La gráfica llegó a {temp:0} °C. Limpia el polvo y revisa la ventilación: con ese calor puede bajar su velocidad.");
@@ -25,7 +25,7 @@ public static class Bottleneck
         if (gpu is null) return new(Limit.Unknown, "El controlador no publica el uso de la gráfica", "Sin ese dato no se puede saber qué limita. Actualiza el controlador gráfico.", [], [], warn);
         var seen = $"Gráfica al {gpu:0} %, procesador al {cpu:0} % y su hilo más cargado al {core:0} %.";
         if (gpu < 25 && core < 60) return new(Limit.NoLoad, "No se detectó un juego trabajando", seen + " Abre el juego, entra en una partida y repite.", [], [], warn);
-        if (free < Math.Max(0.8, ram * 0.06)) return new(Limit.Memory, "Falta RAM", $"{seen} Solo quedaron {free:0.0} GB libres.",
+        if (free < Math.Clamp(ram * 0.06, 0.8, 1.5)) return new(Limit.Memory, "Falta RAM", $"{seen} Quedaron unos {free:0.0} GB libres.",
             ["Cierra programas desde Máximo rendimiento.", "Baja las texturas.", "Si pasa siempre, amplía la RAM."], [], warn);
         if (vram >= 95 && s[0].VramTotalGb > 2) return new(Limit.Vram, "La memoria de la gráfica está llena", $"{seen} Memoria de vídeo al {vram:0} %.",
             ["Baja las texturas un nivel: es lo que más memoria libera.", "Baja la resolución o usa FSR, DLSS o XeSS."], ["Si liberas memoria, puedes mantener el filtrado anisotrópico."], warn);
@@ -35,6 +35,7 @@ public static class Bottleneck
         if (core >= 85) return new(Limit.Cpu, "Limita el procesador", $"{seen} A la gráfica le sobra trabajo por hacer.",
             ["Baja multitudes, distancia de visión, físicas y trazado de rayos.", "Cierra programas de fondo desde Máximo rendimiento.", "Bajar la resolución no ayudará."],
             ["Sube la resolución, las texturas y el suavizado: a la gráfica le sobra margen.", "Apaga el escalado o ponlo en Calidad."], warn);
+        if (s.Count(x => x.GameThread == false) * 2 > s.Count) return new(Limit.Unknown, "No se puede asegurar qué limita", seen + " El juego no deja leer sus hilos, así que puede limitar el procesador sin que se vea. Abre la aplicación como administrador y repite; algunos sistemas antitrampas lo impiden siempre.", [], [], warn);
         return new(Limit.Headroom, "Al equipo le sobra margen", seen + (clock < 60 ? $" La gráfica va al {clock:0} % de su velocidad porque no necesita más." : "") + " Suele haber un límite de FPS o sincronización vertical.",
             ["Quita el límite de FPS o la sincronización vertical si quieres más.", "Comprueba que la pantalla use su frecuencia máxima."],
             ["Sube la calidad gráfica un nivel y vuelve a medir.", "Sube la resolución de renderizado por encima del 100 %."], warn);

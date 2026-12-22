@@ -138,7 +138,8 @@ public sealed partial class PowerModeHandler : ISettingHandler
     [LibraryImport("powrprof.dll")] private static partial uint PowerSetActiveOverlayScheme(Guid g);
     public string Kind => "power-mode";
     public bool IsAllowed(string a) => a == "active";
-    public SettingValue Read(string a) { var e = PowerGetActualOverlayScheme(out var g); return e == 0 ? SettingValue.Guid(g) : throw new System.ComponentModel.Win32Exception((int)e); }
+    /// <summary>Windows guarda un modo para la corriente y otro para la batería, y solo da el que está en uso: con batería se leería el equivocado.</summary>
+    public SettingValue Read(string a) { if (Native.Power().AcLine == 0) throw new InvalidOperationException("Conecta el equipo a la corriente para leer o cambiar este ajuste."); var e = PowerGetActualOverlayScheme(out var g); return e == 0 ? SettingValue.Guid(g) : throw new System.ComponentModel.Win32Exception((int)e); }
     public void Write(string a, SettingValue v) { var g = Guid.Parse(v.Data!); if (g != Best && g != Saver && g != Guid.Empty) throw new InvalidOperationException("Modo de energía no permitido."); var e = PowerSetActiveOverlayScheme(g); if (e != 0) throw new System.ComponentModel.Win32Exception((int)e); }
 }
 

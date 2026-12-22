@@ -172,17 +172,33 @@ public static partial class Native
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool EnumDisplaySettings(string device, int mode, ref DevMode m);
 #pragma warning restore SYSLIB1054
     [DllImport("user32.dll", EntryPoint = "ChangeDisplaySettingsExW", CharSet = CharSet.Unicode)] private static extern int ChangeDisplay(string device, ref DevMode m, nint wnd, uint flags, nint p);
-    /// <summary>Cambia solo la frecuencia. Se prueba antes de guardar y se comprueba después.</summary>
+    /// <summary>
+    /// Cambia solo la frecuencia. Subirla es temporal hasta llamar a KeepRefresh: si la aplicación se cierra o el equipo se reinicia, Windows vuelve a la guardada.
+    /// Bajarla solo ocurre al deshacer, así que se guarda en el momento.
+    /// </summary>
     public static void SetRefresh(string device, int hz)
     {
-        var cur = new DevMode { Size = (short)Marshal.SizeOf<DevMode>() }; if (!EnumDisplaySettings(device, -1, ref cur)) throw new InvalidOperationException("La pantalla ya no está conectada."); if (cur.Frequency == hz) return;
+        var cur = new DevMode { Size = (short)Marshal.SizeOf<DevMode>() }; if (!EnumDisplaySettings(device, -1, ref cur)) throw new InvalidOperationException("La pantalla ya no está conectada."); if (cur.Frequency == hz) return; OnlySaved(device, cur);
         for (var i = 0; ; i++)
         {
             var m = new DevMode { Size = (short)Marshal.SizeOf<DevMode>() }; if (!EnumDisplaySettings(device, i, ref m)) throw new InvalidOperationException("La pantalla no ofrece esa frecuencia a la resolución actual.");
             if (m.Width != cur.Width || m.Height != cur.Height || m.BitsPerPel != cur.BitsPerPel || m.Frequency != hz || (m.DisplayFlags & 2) != 0) continue;
             m.Fields = 0x40000 | 0x80000 | 0x100000 | 0x400000; if (ChangeDisplay(device, ref m, 0, 2, 0) != 0) throw new InvalidOperationException("Windows rechazó esa frecuencia.");
-            if (ChangeDisplay(device, ref m, 0, 1, 0) != 0) throw new InvalidOperationException("No se pudo cambiar la frecuencia."); return;
+            if (ChangeDisplay(device, ref m, 0, hz > cur.Frequency ? 4u : 1u, 0) != 0) throw new InvalidOperationException("No se pudo cambiar la frecuencia."); return;
         }
+    }
+    /// <summary>Guarda la frecuencia actual como definitiva y comprueba que quedó guardada.</summary>
+    public static void KeepRefresh(string device)
+    {
+        var cur = new DevMode { Size = (short)Marshal.SizeOf<DevMode>() }; if (!EnumDisplaySettings(device, -1, ref cur)) throw new InvalidOperationException("La pantalla ya no está conectada."); OnlySaved(device, cur);
+        cur.Fields = 0x40000 | 0x80000 | 0x100000 | 0x400000; var saved = new DevMode { Size = (short)Marshal.SizeOf<DevMode>() };
+        if (ChangeDisplay(device, ref cur, 0, 1, 0) != 0 || !EnumDisplaySettings(device, -2, ref saved) || saved.Frequency != cur.Frequency) throw new InvalidOperationException("Windows no guardó la frecuencia.");
+    }
+    /// <summary>Con una resolución temporal, como la de Máximo rendimiento, guardar la frecuencia dejaría fija también esa resolución.</summary>
+    private static void OnlySaved(string device, DevMode cur)
+    {
+        var saved = new DevMode { Size = (short)Marshal.SizeOf<DevMode>() };
+        if (EnumDisplaySettings(device, -2, ref saved) && saved.Width > 0 && (saved.Width != cur.Width || saved.Height != cur.Height)) throw new InvalidOperationException("La resolución está cambiada de forma temporal. Detén Máximo rendimiento o cierra el juego y vuelve a intentarlo.");
     }
     public sealed record Display(string Device, string Adapter, int Width, int Height, int Hz, int MaxHz);
     public static IReadOnlyList<Display> Displays()
