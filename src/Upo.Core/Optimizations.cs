@@ -32,6 +32,7 @@ public sealed record OptimizationDefinition
 }
 
 /// <summary>Aplicación de una ficha a este equipo concreto.</summary>
+/// <summary>SelectedByDefault es lo que pide la ficha; lo que de verdad se marca lo decide Recommended.</summary>
 public sealed record Optimization(OptimizationDefinition Definition, FindingState State, string Current, string Proposed, string Assessment, IReadOnlyList<SettingChange> Changes, bool SelectedByDefault = true)
 {
     public string Id => Definition.Id;

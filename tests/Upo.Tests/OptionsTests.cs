@@ -35,8 +35,13 @@ public sealed class OptionsTests(Xunit.Abstractions.ITestOutputHelper log)
     [Fact] public void Lo_opcional_nunca_viene_marcado()
     {
         var v = new Dictionary<string, SettingValue> { [@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe|"] = SettingValue.Text("x"), [@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe|"] = SettingValue.Text("x") };
-        foreach (var ram in new[] { 4.0, 8, 32 }) { var o = Eval(ram, v); Assert.All(OptionalSettings.All, l => Assert.False(o[l.Id].SelectedByDefault)); }
+        foreach (var ram in new[] { 4.0, 8, 32 }) { var o = Eval(ram, v); Assert.All(OptionalSettings.All, l => Assert.False(SelectionModel.Recommended(o[l.Id]))); }
         Assert.True(Eval(8, v).Values.Count(o => o.IsActionable) > 80);
+    }
+    [Fact] public void Solo_se_recomienda_lo_aplicable_y_de_riesgo_bajo()
+    {
+        var o = Eval(8, [])["opt.win.start-docs"] with { SelectedByDefault = true }; Assert.True(o.IsActionable); Assert.Equal(RiskLevel.Medium, o.Definition.Risk); Assert.False(SelectionModel.Recommended(o));
+        var low = o with { Definition = o.Definition with { Risk = RiskLevel.Low } }; Assert.True(SelectionModel.Recommended(low)); Assert.False(SelectionModel.Recommended(low with { State = FindingState.Incompatible }));
     }
     [Fact] public void Una_directiva_ajena_se_respeta_y_una_preferencia_se_puede_cambiar()
     {

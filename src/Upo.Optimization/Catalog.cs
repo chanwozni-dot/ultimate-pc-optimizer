@@ -48,13 +48,16 @@ public sealed class SelectionModel
     public int DiscardedCount => Total - SelectedCount;
     public event Action? Changed;
 
+    /// <summary>Lo que viene marcado: aplicable, recomendado en su ficha y de riesgo bajo.</summary>
+    public static bool Recommended(Core.Optimization o) => o.IsActionable && o.SelectedByDefault && o.Definition.Risk == RiskLevel.Low;
+
     /// <summary>Al reevaluar se conserva lo que el usuario ya había marcado o desmarcado.</summary>
     public SelectionModel(IEnumerable<Core.Optimization> items, SelectionModel? previous = null)
     {
         Items = items.Select(o => new SelectableOptimization(o, this)).ToList();
         Total = Items.Count(i => i.Value.IsActionable);
         var before = previous?.Items.Where(i => i.Value.IsActionable).ToDictionary(i => i.Value.Id, i => i.IsSelected) ?? [];
-        SetMany(Items.Where(i => before.TryGetValue(i.Value.Id, out var was) ? was : i.Value.SelectedByDefault && i.Value.Definition.Risk == RiskLevel.Low), true);
+        SetMany(Items.Where(i => before.TryGetValue(i.Value.Id, out var was) ? was : Recommended(i.Value)), true);
     }
     internal void OnToggled(bool on) { SelectedCount += on ? 1 : -1; if (!_bulk) Changed?.Invoke(); }
     public void SetMany(IEnumerable<SelectableOptimization> items, bool on)

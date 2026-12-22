@@ -73,7 +73,7 @@ public sealed partial class OptimizationsPage : Page
     private void OnSearch(AutoSuggestBox s, AutoSuggestBoxTextChangedEventArgs e) => Refresh();
     private void OnFilter(object s, SelectionChangedEventArgs e) => Refresh();
     private void OnAll(object s, RoutedEventArgs e) => _model?.SetMany(_model.Items, true);
-    private void OnRecommended(object s, RoutedEventArgs e) { if (_model is null) return; _model.SetMany(_model.Items, false); _model.SetMany(_model.Items.Where(i => i.Value.SelectedByDefault), true); }
+    private void OnRecommended(object s, RoutedEventArgs e) { if (_model is null) return; _model.SetMany(_model.Items, false); _model.SetMany(_model.Items.Where(i => SelectionModel.Recommended(i.Value)), true); }
     private void OnNone(object s, RoutedEventArgs e) => _model?.SetMany(_model.Items, false);
     private void OnShownOn(object s, RoutedEventArgs e) => _model?.SetMany(Current(), true);
     private void OnShownOff(object s, RoutedEventArgs e) => _model?.SetMany(Current(), false);
