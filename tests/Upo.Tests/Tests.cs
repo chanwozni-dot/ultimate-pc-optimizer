@@ -139,10 +139,10 @@ public sealed class CatalogTests
         Assert.Equal(Tier.UltraLow, HardwareProfile.From(Report(8, 32, Igpu)).Tier); Assert.Equal(Tier.High, HardwareProfile.From(Report(8, 32, Dgpu)).Tier);
         Assert.Equal(Tier.UltraLow, HardwareProfile.From(Report(2, 4, Dgpu)).Tier); Assert.Equal(Tier.Unknown, HardwareProfile.From(Report(8, 32, null)).Tier);
     }
-    [Fact] public void Los_efectos_visuales_solo_se_proponen_en_equipos_limitados()
+    [Fact] public void Los_efectos_visuales_solo_se_recomiendan_en_equipos_limitados()
     {
         var h = WindowsHandlers.Create();
-        Assert.True(new VisualEffectsProvider().Evaluate(Report(2, 4, Igpu), h).Single().IsActionable); Assert.Equal(FindingState.DoNotModify, new VisualEffectsProvider().Evaluate(Report(8, 32, Dgpu), h).Single().State);
+        Assert.True(new VisualEffectsProvider().Evaluate(Report(2, 4, Igpu), h).Single().SelectedByDefault); var o = new VisualEffectsProvider().Evaluate(Report(8, 32, Dgpu), h).Single(); Assert.Equal(FindingState.Improvable, o.State); Assert.False(o.SelectedByDefault);
     }
     [Fact] public void El_inicio_protege_seguridad_y_no_preselecciona_desconocidos()
     {

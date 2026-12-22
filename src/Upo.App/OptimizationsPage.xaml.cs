@@ -73,6 +73,7 @@ public sealed partial class OptimizationsPage : Page
     private void OnSearch(AutoSuggestBox s, AutoSuggestBoxTextChangedEventArgs e) => Refresh();
     private void OnFilter(object s, SelectionChangedEventArgs e) => Refresh();
     private void OnAll(object s, RoutedEventArgs e) => _model?.SetMany(_model.Items, true);
+    private void OnRecommended(object s, RoutedEventArgs e) { if (_model is null) return; _model.SetMany(_model.Items, false); _model.SetMany(_model.Items.Where(i => i.Value.SelectedByDefault), true); }
     private void OnNone(object s, RoutedEventArgs e) => _model?.SetMany(_model.Items, false);
     private void OnShownOn(object s, RoutedEventArgs e) => _model?.SetMany(Current(), true);
     private void OnShownOff(object s, RoutedEventArgs e) => _model?.SetMany(Current(), false);
@@ -87,37 +88,14 @@ public sealed partial class OptimizationsPage : Page
             new("Respaldo técnico", d.Evidence == Evidence.Official ? "Documentado por Microsoft" : "Función oficial, pero el valor exacto procede de la comunidad"), new("Documentación", d.Documentation), new("Identificador", d.Id) };
     }
 
-    /// <summary>Lista virtualizada con texto que se ajusta al ancho.</summary>
-    private static ListView Lines(IEnumerable<string> lines, double height) => new()
-    {
-        MaxHeight = height, SelectionMode = ListViewSelectionMode.None, ItemsSource = lines.ToList(),
-        ItemTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' TextWrapping='Wrap' Margin='0,6'/></DataTemplate>")
-    };
-
     private async void OnApply(object s, RoutedEventArgs e)
     {
         if (_model is null || S.Applying || S.Engine is null) return;
         S.Applying = true; Count();
         try
         {
-            Status.Text = "Comprobando el estado actual…";
             var chosen = _model.Items.Where(i => i.IsSelected).Select(i => i.Value).ToList();
-            var plan = await Task.Run(() => S.Engine.Prepare(chosen));
-            var lines = plan.Items.OrderBy(i => i.Ready).Select(i => i.Ready ? $"✓ {i.Optimization.Definition.Name}: {i.Optimization.Current} → {i.Optimization.Proposed}" : $"✕ {i.Optimization.Definition.Name}. {i.BlockReason}").ToList();
-            var body = new StackPanel { Spacing = 12, Children = { new TextBlock { TextWrapping = TextWrapping.Wrap, Text = $"Se aplicarán {plan.ReadyCount} cambios. {plan.Items.Count - plan.ReadyCount} están bloqueados. Antes de cada cambio se guarda el valor original." }, Lines(lines, 320) } };
-            CheckBox? high = plan.NeedsHighRiskConfirmation ? new() { Content = "Entiendo y acepto los cambios de riesgo alto" } : null; if (high is not null) body.Children.Add(high);
-            var point = new CheckBox { Content = S.Elevated ? "Crear antes un punto de restauración de Windows" : "Punto de restauración: requiere abrir la aplicación como administrador", IsEnabled = S.Elevated, IsChecked = S.Elevated }; if (plan.ReadyCount > 0) body.Children.Add(point);
-            var dlg = new ContentDialog { XamlRoot = XamlRoot, Title = "Resumen definitivo", Content = body, PrimaryButtonText = $"Aplicar {plan.ReadyCount} cambios", CloseButtonText = "Cancelar", IsPrimaryButtonEnabled = plan.ReadyCount > 0, DefaultButton = ContentDialogButton.Close };
-            if (await dlg.ShowAsync() != ContentDialogResult.Primary) { Status.Text = "No se aplicó ningún cambio."; return; }
-            if (point.IsChecked == true)
-            {
-                Status.Text = "Creando un punto de restauración…"; var rp = await Task.Run(() => RestorePoints.Create("Ultimate PC Optimizer")); Status.Text = rp.Message;
-                if (rp.State is RestorePointState.Unavailable or RestorePointState.Failed && await new ContentDialog { XamlRoot = XamlRoot, Title = "No se creó el punto de restauración", Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = rp.Message + " Los valores originales se guardan igualmente y podrás deshacer cada cambio desde el Historial." }, PrimaryButtonText = "Continuar sin él", CloseButtonText = "Cancelar", DefaultButton = ContentDialogButton.Close }.ShowAsync() != ContentDialogResult.Primary) { Status.Text = "No se aplicó ningún cambio."; return; }
-            }
-            var n = 0;
-            var res = await S.Engine.ExecuteAsync(plan, high?.IsChecked == true, new Progress<ItemResult>(i => Status.Text = $"{++n} de {plan.Items.Count}: {i.Name}"));
-            var ok = res.Items.Count(i => i.Status == OperationStatus.Applied);
-            await new ContentDialog { XamlRoot = XamlRoot, Title = $"{ok} cambios aplicados y verificados", CloseButtonText = "Cerrar", Content = Lines(res.Items.OrderBy(i => i.Status == OperationStatus.Applied).Select(i => $"{Texts.Of(i.Status)}: {i.Name}. {i.Message}"), 380) }.ShowAsync();
+            if (!await ApplyFlow.RunAsync(XamlRoot, chosen, t => Status.Text = t)) return;
             Status.Text = "Puedes deshacerlos en Historial y restauración. Actualizando el análisis…";
             S.Applying = false; await S.ScanAsync(AuditLevel.Quick, refresh: true); Status.Text = "Puedes deshacer los cambios en Historial y restauración.";
         }

@@ -3,7 +3,7 @@
 | Fase | Estado | Qué hay y qué falta |
 |---|---|---|
 | 1. Base, permisos, datos, registro de errores | Hecha | Diario de cambios, elevación bajo petición, errores locales |
-| 2. Auditoría de hardware y Windows | Hecha | Falta la temperatura exacta de CPU y GPU: Windows no ofrece una API general |
+| 2. Auditoría de hardware y Windows | Hecha | Falta la temperatura exacta de la CPU: Windows no ofrece una API general. La de la gráfica sí se lee |
 | 3. Procesos, servicios, inicio y aplicaciones | Hecha | Incluye inicio de Store y tareas programadas |
 | 4. Descubrimiento dinámico y reglas | Hecha | Cuatro niveles, estadísticas, correlaciones e informe |
 | 5. Motor de optimización y reversión | Hecha | Incluye punto de restauración de Windows opcional, solo como administrador |
@@ -12,8 +12,10 @@
 | 8. Medición antes y después | Hecha | Sistema y FPS de DirectX 9 a 12. Vulkan y OpenGL no siempre se pueden medir |
 | 9. Asistente de IA | Hecha | Resumen local sin internet y consulta opcional a Claude. Falta probarla con una clave real |
 | 10. Instalador y desinstalador | Hecha | Inno Setup, creado y probado en GitHub Actions. Sin firma digital: SmartScreen puede avisar |
-| 11. Actualizaciones | Hecha | Desde GitHub, bajo petición y con huella SHA-256. Falta probar un salto real entre dos versiones |
+| 11. Actualizaciones | Hecha | Desde GitHub, bajo petición y con huella SHA-256. El salto de 0.2.0 a 0.3.0 está pendiente de probar |
 | 12. Pruebas en otros equipos | Parcial | Automáticas en Windows Server 2022 y 2025, además del equipo de desarrollo. Faltan Windows 10, portátiles, gráficos híbridos, NVIDIA e Intel |
 | Modo máximo rendimiento | Hecha | Falta medir los FPS que gana en un equipo real con gráficos integrados |
 | Simulacro de Cyberpunk 2077 | Hecha | Los FPS salvo el dato de partida son estimaciones. Falta contrastarlas en un equipo real |
+| CPU y GPU | Hecha | La lectura de NVIDIA se probó con un controlador simulado, no con una placa real. Falta usar el detector de límites en un juego |
+| 100 opciones como mínimo | Hecha | Una prueba lo comprueba en el análisis rápido. Cuenta lo ya optimizado; excluye lo incompatible |
 | Perfil personalizado | Pendiente | Hoy se eligen los cambios uno a uno, sin guardar la selección como perfil |

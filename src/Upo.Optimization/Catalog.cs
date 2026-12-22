@@ -15,6 +15,7 @@ public sealed class Catalog(IReadOnlyList<Rule> rules)
         Wrap("opt.gaming", new GamingProvider(), Category.Videojuegos, "Registro GameBar y DirectX", "El Modo de juego está desactivado o la presentación moderna no está activa"),
         Wrap("opt.game-gpu", new GamePreferenceProvider(), Category.Gpu, "DXGI, manifiestos, preferencias DirectX", "Hay GPU integrada y dedicada, y el juego no tiene preferencia"),
         Wrap("opt.lean", new LeanProvider(), Category.Memoria, "Directivas de Edge, Chrome y Windows", "El programa está instalado y nadie ha configurado la directiva"),
+        Wrap("opt.cpu-gpu", new CpuGpuProvider(), Category.Cpu, "Plan de energía, pantallas, D3DKMT", "Un parámetro del plan, la frecuencia de la pantalla o la programación de la gráfica resta rendimiento"),
         Wrap("opt.startup", new StartupProvider(), Category.Aplicaciones, "Registro Run, carpetas de inicio, procesos", "Un programa que no es seguridad, controlador ni actualizador se inicia con Windows")]);
 
     public static Rule Wrap(string id, IOptimizationProvider p, Category c, string sources, string condition) => new(new(id, p.Name, c, sources, condition) { Risk = RiskLevel.Low, Benefit = "Según la ficha", Apply = "Según la ficha", Verify = "Relectura del valor", Revert = "Restaura el valor original" },

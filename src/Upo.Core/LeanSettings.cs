@@ -8,6 +8,8 @@ public sealed record LeanSetting(string Id, string Address, int Value, string Na
     public int MinBuild { get; init; }
     /// <summary>Quita una función que alguien puede estar usando: nunca viene marcada.</summary>
     public bool Costly { get; init; }
+    /// <summary>Ganancia pequeña: se ofrece, pero nunca viene marcado. Ver OptionalSettings.</summary>
+    public bool Optional { get; init; }
 }
 
 public static class LeanSettings

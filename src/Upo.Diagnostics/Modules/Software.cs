@@ -216,7 +216,8 @@ public sealed class GamingModule : IScanModule
         {
             var v = Reg.Int(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode");
             r.Add("gaming.hags", "Programación de GPU por hardware (valor)", v switch { 2 => "Activada", 1 => "Desactivada", null => "Predeterminada", _ => v.ToString() }, "Registro GraphicsDrivers");
-            r.Report("gaming.hags.info", FindingState.DoNotModify, "Programación de GPU por hardware sin cambios", "Su efecto depende de GPU, controlador y juego. No se recomienda cambiarla sin medir antes y después.", null, "https://devblogs.microsoft.com/directx/hardware-accelerated-gpu-scheduling/");
+using var gpu = GpuSensor.Open(); if (gpu?.Scheduling() is not { } h) { r.Gap("Compatibilidad con la programación por hardware", "El controlador no la informa."); return; }
+            r.Add("gaming.hags.supported", "La gráfica admite programación por hardware", h.Supported, "D3DKMTQueryAdapterInfo"); r.Add("gaming.hags.enabled", "Programación por hardware en uso", h.Enabled, "D3DKMTQueryAdapterInfo");
         });
         r.Try("Optimización de juegos en ventana", () => r.Add("gaming.directx", "Ajustes globales DirectX", Reg.Value(RegistryHive.CurrentUser, @"Software\Microsoft\DirectX\UserGpuPreferences", "DirectXUserGlobalSettings") ?? "No definidos", "Registro UserGpuPreferences"));
     }

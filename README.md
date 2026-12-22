@@ -11,6 +11,8 @@ Descarga el archivo `-setup.exe` de [Releases](https://github.com/chanwozni-dot/
 - Analiza hardware, Windows, procesos, servicios, inicio, almacenamiento, red y juegos, en cuatro niveles, hasta uno que mide el uso durante 5 minutos.
 - Aplica solo los cambios que marcas. Guarda el valor original, comprueba el resultado y permite deshacerlo.
 - Modo máximo rendimiento para toda la PC mientras juegas: libera RAM, frena los programas de fondo, sube la energía y puede bajar la resolución de la pantalla. Al terminar restaura lo que cambió.
+- Sección CPU y GPU: sensores en vivo, detector de lo que limita tu juego, ajustes de energía, pantalla y gráfica, y una prueba de 25 segundos para comparar antes y después. Lee gráficas AMD, Intel y NVIDIA.
+- Al menos 100 opciones evaluadas en cualquier nivel de análisis, contando las que ya están bien. Las opcionales, de ganancia pequeña, nunca vienen marcadas.
 - Simulacro de Cyberpunk 2077: enfrenta un Ryzen 5 con gráficos integrados, o tu equipo, a los requisitos de Steam. Ofrece de 50 a 60 soluciones y dice quién hace cada una. Separa los FPS publicados de los estimados.
 - Ahorro de RAM en Edge, Chrome y Windows con directivas oficiales.
 - Compara tus juegos con el equipo y mide FPS reales y uso del sistema antes y después.

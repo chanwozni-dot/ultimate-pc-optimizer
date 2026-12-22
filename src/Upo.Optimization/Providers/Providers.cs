@@ -47,9 +47,10 @@ public sealed class VisualEffectsProvider : IOptimizationProvider
             Risks = loss, Compatibility = "Windows 10 y 11", ApplyMethod = apply, Documentation = doc, Hardware = "Perfiles Ultra bajo y Bajo"
         };
         if (!on) return new(def, FindingState.AlreadyOptimal, "Desactivado", "Desactivado", "Ya está desactivado.", []);
-        if (!p.IsConstrained) return new(def, FindingState.DoNotModify, "Activado", "Sin cambios",
-            p.Tier == Tier.Unknown ? "Falta información de hardware para justificar el cambio." : $"Con el perfil {p.Name} el beneficio sería inapreciable y perderías calidad visual.", []);
-        return new(def, FindingState.Opportunity, "Activado", "Desactivado", $"Perfil {p.Name}: conviene liberar estos recursos.", [new(handler, address, handlers.Get(handler, address).Read(address), desired)]);
+        SettingChange change = new(handler, address, handlers.Get(handler, address).Read(address), desired);
+        if (p.Tier == Tier.Unknown) return new(def, FindingState.DoNotModify, "Activado", "Sin cambios", "Falta información de hardware para justificar el cambio.", []);
+        if (!p.IsConstrained) return new(def, FindingState.Improvable, "Activado", "Desactivado", $"Opcional. Con el perfil {p.Name} apenas se nota y pierdes calidad visual.", [change], false);
+        return new(def, FindingState.Opportunity, "Activado", "Desactivado", $"Perfil {p.Name}: conviene liberar estos recursos.", [change]);
     }
 }
 

@@ -9,10 +9,10 @@ namespace Upo.Windows;
 public sealed class DirectXTokenHandler : ISettingHandler
 {
     private const string Path = @"Software\Microsoft\DirectX\UserGpuPreferences";
-    private static readonly string[] Keys = ["SwapEffectUpgradeEnable", "GpuPreference"];
+    private static readonly string[] Keys = ["SwapEffectUpgradeEnable", "AutoHDREnable", "GpuPreference"];
     public string Kind => "directx";
     private static (string Name, string Key) Split(string a) { var i = a.LastIndexOf('|'); return i > 0 ? (a[..i], a[(i + 1)..]) : ("", ""); }
-    public bool IsAllowed(string a) { var (n, k) = Split(a); return n.Length > 0 && Keys.Contains(k) && (k == "SwapEffectUpgradeEnable") == (n == "DirectXUserGlobalSettings"); }
+    public bool IsAllowed(string a) { var (n, k) = Split(a); return n.Length > 0 && Keys.Contains(k) && (k != "GpuPreference") == (n == "DirectXUserGlobalSettings"); }
     private static string Raw(string name) { using var k = Registry.CurrentUser.OpenSubKey(Path); return k?.GetValue(name) as string ?? ""; }
     public SettingValue Read(string a) { var (n, k) = Split(a); return Tokens.Get(Raw(n), k) is { } v ? SettingValue.Text(v) : SettingValue.Missing; }
     public void Write(string a, SettingValue v)
@@ -114,4 +114,40 @@ public static partial class Images
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return false; }
     }
     [GeneratedRegex(@"^HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\[^\\|]+\\[^\\|]+\|State$", RegexOptions.IgnoreCase)] public static partial Regex StoreStartup();
+}
+
+/// <summary>Parámetros de energía con corriente. Dirección: GUID del plan|alias de PowerTunings.</summary>
+public sealed class PowerTuningHandler : ISettingHandler
+{
+    public string Kind => "power-ac";
+    private static (Guid Scheme, PowerTuning Tuning)? Split(string a) { var i = a.IndexOf('|'); return i > 0 && Guid.TryParse(a[..i], out var g) && PowerTunings.All.FirstOrDefault(t => t.Alias == a[(i + 1)..]) is { } t ? (g, t) : null; }
+    public bool IsAllowed(string a) => Split(a) is not null;
+    public SettingValue Read(string a) { var (g, t) = Split(a) ?? throw new InvalidOperationException("Destino no permitido."); return SettingValue.DWord((int)Native.PowerAcValue(g, t.Sub, t.Setting)); }
+    public void Write(string a, SettingValue v)
+    {
+        var (g, t) = Split(a) ?? throw new InvalidOperationException("Destino no permitido."); var n = v.AsInt ?? -1; if (n < 0 || n > t.Max) throw new InvalidOperationException("Valor no permitido.");
+        if (!Native.Schemes().Contains(g)) throw new InvalidOperationException("El plan de energía ya no existe."); Native.SetPowerAcValue(g, t.Sub, t.Setting, (uint)n);
+    }
+}
+
+/// <summary>El control «Modo de energía» de Configuración, que se suma al plan Equilibrado.</summary>
+public sealed partial class PowerModeHandler : ISettingHandler
+{
+    public static readonly Guid Best = new("ded574b5-45a0-4f42-8737-46345c09c238"); private static readonly Guid Saver = new("961cc777-2547-4f9d-8174-7d86181b8a7a");
+    [LibraryImport("powrprof.dll")] private static partial uint PowerGetActualOverlayScheme(out Guid g);
+    [LibraryImport("powrprof.dll")] private static partial uint PowerSetActiveOverlayScheme(Guid g);
+    public string Kind => "power-mode";
+    public bool IsAllowed(string a) => a == "active";
+    public SettingValue Read(string a) { var e = PowerGetActualOverlayScheme(out var g); return e == 0 ? SettingValue.Guid(g) : throw new System.ComponentModel.Win32Exception((int)e); }
+    public void Write(string a, SettingValue v) { var g = Guid.Parse(v.Data!); if (g != Best && g != Saver && g != Guid.Empty) throw new InvalidOperationException("Modo de energía no permitido."); var e = PowerSetActiveOverlayScheme(g); if (e != 0) throw new System.ComponentModel.Win32Exception((int)e); }
+}
+
+/// <summary>Frecuencia de una pantalla, sin tocar su resolución. Solo admite las que la propia pantalla declara.</summary>
+public sealed partial class DisplayHzHandler : ISettingHandler
+{
+    [GeneratedRegex(@"^\\\\\.\\DISPLAY\d{1,3}$")] private static partial Regex Device();
+    public string Kind => "display-hz";
+    public bool IsAllowed(string a) => Device().IsMatch(a);
+    public SettingValue Read(string a) => SettingValue.DWord((Native.Displays().FirstOrDefault(d => d.Device == a) ?? throw new InvalidOperationException("La pantalla ya no está conectada.")).Hz);
+    public void Write(string a, SettingValue v) { if (!IsAllowed(a)) throw new InvalidOperationException("Destino no permitido."); Native.SetRefresh(a, v.AsInt ?? throw new ArgumentException("Se esperaba una frecuencia.")); }
 }

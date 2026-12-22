@@ -12,6 +12,7 @@ public sealed class RegistryHandler : ISettingHandler
     [
         @"HKCU\Software\Microsoft\GameBar|AutoGameModeEnabled",
         @"HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize|EnableTransparency",
+        @"HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers|HwSchMode",
     ];
     // Claves donde el nombre del valor identifica un elemento concreto de este equipo.
     private static readonly string[] AnyName =
@@ -23,7 +24,7 @@ public sealed class RegistryHandler : ISettingHandler
 
     public bool IsAllowed(string address)
     {
-        if (Exact.Contains(address, StringComparer.OrdinalIgnoreCase) || ConfigChecks.All.Any(c => c.Default is not null && c.Address.Equals(address, StringComparison.OrdinalIgnoreCase)) || LeanSettings.All.Any(l => l.Address.Equals(address, StringComparison.OrdinalIgnoreCase)) || Images.StoreStartup().IsMatch(address)) return true;
+        if (Exact.Contains(address, StringComparer.OrdinalIgnoreCase) || ConfigChecks.All.Any(c => c.Default is not null && c.Address.Equals(address, StringComparison.OrdinalIgnoreCase)) || LeanSettings.All.Concat(OptionalSettings.All).Any(l => l.Address.Equals(address, StringComparison.OrdinalIgnoreCase)) || Images.StoreStartup().IsMatch(address)) return true;
         var i = address.IndexOf('|');
         return i > 0 && i < address.Length - 1 && AnyName.Contains(address[..i], StringComparer.OrdinalIgnoreCase);
     }
@@ -139,5 +140,5 @@ public sealed class PowerSchemeHandler : ISettingHandler
 
 public static class WindowsHandlers
 {
-    public static SettingHandlers Create() => new([new RegistryHandler(), new VisualEffectHandler(), new PowerSchemeHandler(), new DirectXTokenHandler(), new TaskHandler(), new ServiceStartHandler(), new CpuMaxHandler()]);
+    public static SettingHandlers Create() => new([new RegistryHandler(), new VisualEffectHandler(), new PowerSchemeHandler(), new DirectXTokenHandler(), new TaskHandler(), new ServiceStartHandler(), new CpuMaxHandler(), new PowerTuningHandler(), new PowerModeHandler(), new DisplayHzHandler()]);
 }

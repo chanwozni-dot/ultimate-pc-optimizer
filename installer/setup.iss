@@ -1,4 +1,4 @@
-﻿; Compilar: ISCC /DAppVersion=0.2.0 installer\setup.iss  (después de .\dev.ps1 publish)
+﻿; Compilar: ISCC /DAppVersion=0.3.0 installer\setup.iss  (después de .\dev.ps1 publish)
 #ifndef AppVersion
   #error Falta /DAppVersion
 #endif

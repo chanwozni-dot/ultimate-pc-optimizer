@@ -26,6 +26,10 @@ Upo.App (WinUI 3)    Upo.Cli (auditoría en consola)
 
 - `GameInspector` lee la carpeta del juego: motor, tecnologías, antitrampas y configuración de Unreal. `GameAdvisor` lo compara con el equipo. No puntúa modelos de procesador o gráfica ni predice FPS.
 - `Turbo` aplica cambios temporales a todo el equipo: cierre de los programas elegidos, EcoQoS y prioridad en los de fondo, energía y resolución. Guarda el estado previo en `modo-rendimiento.json` antes de cada cambio y lo restaura al terminar, o en el siguiente arranque si hubo un cierre inesperado. Con gráficos integrados no fuerza la CPU, porque comparten el límite de energía. No toca seguridad, audio, controladores, chat de voz, servicios ni tiendas de juegos.
+- `LiveSensors` lee CPU, gráfica y memoria con contadores de Windows y `GpuSensor` (D3DKMT). En NVIDIA, `Nvml` usa la biblioteca de su controlador, solo para leer. Un sensor ausente se muestra como no disponible.
+- `Bottleneck` interpreta 45 s de lecturas con el juego abierto. Mira el hilo más cargado, porque Windows lo cambia de núcleo. Sus umbrales son prácticos, no oficiales.
+- `HardwareBench` ejecuta una carga fija en CPU y en la gráfica (Direct3D 11). Sirve para comparar el equipo consigo mismo.
+- `ApplyFlow` es el único camino de la interfaz para aplicar cambios. Si cambia la frecuencia de una pantalla y nadie confirma en 15 s, la restaura.
 - `HardwareCeiling` muestra lo que solo se arregla en la BIOS o con hardware: doble canal, XMP y memoria reservada.
 - `PresentTrace` mide fotogramas con los eventos ETW de DirectX. No se inyecta en el juego. Requiere administrador y no cubre siempre Vulkan ni OpenGL.
 - `SystemSampler` mide CPU, memoria, disco e interrupciones durante 60 s. `Measurements.Compare` solo habla de mejora si la diferencia supera la variación medida.
@@ -51,6 +55,8 @@ Upo.App (WinUI 3)    Upo.Cli (auditoría en consola)
 | Una fuente de datos | Un `ISourceConnector` registrado en `DiscoveryEngine.CreateDefault`, o una línea en `RegistryConnector.Areas` |
 | Un valor de Registro alterado | Una línea en `ConfigChecks.All`. Crea la lectura, la regla y, si indicas `Default`, la opción de restaurarlo |
 | Un ahorro mediante directiva oficial | Una línea en `LeanSettings.All`. Crea la lectura, la ficha y el permiso para escribirla |
+| Un ajuste opcional de ganancia pequeña | Una línea en `OptionalSettings.All`. Nunca viene marcado |
+| Un parámetro del plan de energía | Una línea en `PowerTunings` y su ficha en `CpuGpuProvider` |
 | Una regla o correlación | Un `Rule` en `SystemRules` o `SoftwareRules` |
 | Un tipo de cambio nuevo | Un `ISettingHandler` con lista cerrada, en `WindowsHandlers.Create` |
 

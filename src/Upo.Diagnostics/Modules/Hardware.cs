@@ -123,6 +123,14 @@ public sealed class GpuModule : IScanModule
             }
             if (gpus.Count == 0) r.Report("gpu.none", FindingState.Problem, "Windows no expone ninguna GPU física", "Solo hay un adaptador básico. Puede faltar el controlador del fabricante.", "Instala el controlador oficial de la GPU.");
         });
+        r.Try("NVIDIA", () =>
+        {
+            using var s = GpuSensor.Open(); if (s is null || s.Gpu.VendorId != Nvml.Vendor) return; const string src = "NVML (NVIDIA)";
+            var x = s.Read(); r.Add("nvidia.clock.max", "Frecuencia máxima de la gráfica", x.MaxMhz, src, "MHz"); r.Add("nvidia.temp", "Temperatura de la gráfica", x.Temperature, src, "°C"); r.Add("nvidia.limited", "Qué frena a la gráfica ahora", x.Limited ?? "Nada", src);
+            if (s.Link is not { } l) { r.Gap("Conexión PCIe de NVIDIA", "El controlador no la informa."); return; }
+            r.Add("nvidia.pcie", "Conexión PCI Express", $"x{l.Width} de x{l.MaxWidth}, generación {l.Generation} de {l.MaxGeneration}", src);
+            if (l.Width < l.MaxWidth) r.Report("nvidia.pcie.width", FindingState.Improvable, "La gráfica usa menos líneas PCI Express de las que admite", $"Trabaja a x{l.Width} y admite x{l.MaxWidth}.", "En un PC de escritorio, comprueba que está en la ranura principal y bien encajada. En portátiles y algunas placas es normal.");
+        });
         r.Try("Uso de GPU", () =>
         {
             var e = Wmi.Query("SELECT Name,UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine", ct: ct);
@@ -138,12 +146,12 @@ public sealed class DisplayModule : IScanModule
     public string Id => "display"; public string Name => "Monitores"; public Category Category => Category.Hardware;
     public void Scan(ModuleResult r, AuditData data, CancellationToken ct) => r.Try("Monitores", () =>
     {
-        foreach (var (d, i) in Native.Displays().Select((d, i) => (d, i)))
+        var all = Native.Displays(); data.Set<DisplayInfo>(all.Select(d => new DisplayInfo(d.Device, d.Width, d.Height, d.Hz, d.MaxHz)).ToList());
+        foreach (var (d, i) in all.Select((d, i) => (d, i)))
         {
             r.Add($"display{i}", $"Pantalla {i + 1}", $"{d.Width}×{d.Height} a {d.Hz} Hz (máximo a esta resolución: {d.MaxHz} Hz)", "EnumDisplaySettings");
-            if (d.Hz > 1 && d.MaxHz - d.Hz > 1) r.Report($"display{i}.hz", FindingState.Improvable, $"La pantalla {i + 1} no usa su frecuencia máxima", $"Funciona a {d.Hz} Hz y el controlador ofrece {d.MaxHz} Hz.",
-                "Cámbialo en Configuración > Pantalla > Pantalla avanzada. En portátiles consume más batería.");
         }
+        foreach (var (s, i) in Dxgi.Screens().Select((s, i) => (s, i))) { r.Add($"screen{i}.bits", $"Color de la pantalla {i + 1}", (int)s.Bits, "IDXGIOutput6", "bits por canal"); r.Add($"screen{i}.hdr", $"HDR activo en la pantalla {i + 1}", s.Hdr, "IDXGIOutput6"); }
         if (r.Facts.Count == 0) r.Gap("Monitores", "No hay pantallas activas en esta sesión.");
     });
 }

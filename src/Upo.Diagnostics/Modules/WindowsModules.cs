@@ -67,6 +67,8 @@ public sealed class PowerModule : IScanModule
             var max = Native.PowerAcValue(g, sub, new("bc5038f7-23e0-4960-96da-33abaf5935ec"));
             r.Add("power.cpu.min", "Estado mínimo de CPU (corriente)", Native.PowerAcValue(g, sub, new("893dee8e-2bef-41e0-89c6-b55d0929964c")), "PowerReadACValueIndex", "%");
             r.Add("power.cpu.max", "Estado máximo de CPU (corriente)", max, "PowerReadACValueIndex", "%");
+            // Cada procesador expone solo algunos: el que falta no se publica ni se propone.
+            foreach (var t in PowerTunings.All) r.Try("Energía " + t.Alias, () => r.Add(PowerTunings.Fact(t), "Parámetro " + t.Alias, (int)Native.PowerAcValue(g, t.Sub, t.Setting), "PowerReadACValueIndex"));
         });
         r.Try("Alimentación", () =>
         {

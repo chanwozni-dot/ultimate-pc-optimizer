@@ -55,7 +55,7 @@ public sealed class SimulatorTests
     }
     [Fact] public void El_ahorro_solo_se_ofrece_si_el_programa_existe_y_nadie_lo_configuro()
     {
-        Assert.Empty(Lean(null, [])); Assert.All(Lean(8, []).Where(o => LeanSettings.All.Single(l => l.Id == o.Id).App is not null), o => Assert.Equal(FindingState.Incompatible, o.State));
+        Assert.Empty(Lean(null, [])); Assert.All(Lean(8, []).Where(o => LeanSettings.All.Concat(OptionalSettings.All).Single(l => l.Id == o.Id).App is not null), o => Assert.Equal(FindingState.Incompatible, o.State));
         Upo.Core.Optimization One(SettingValue? v) { var d = new Dictionary<string, SettingValue> { [ChromePath] = SettingValue.Text("x") }; if (v is not null) d[Saver] = v; return Lean(8, d).Single(o => o.Id == "lean.chrome.highefficiencymodeenabled"); }
         Assert.True(One(null).IsActionable); Assert.Equal(FindingState.AlreadyOptimal, One(SettingValue.DWord(1)).State); Assert.Equal(FindingState.DoNotModify, One(SettingValue.DWord(0)).State);
     }

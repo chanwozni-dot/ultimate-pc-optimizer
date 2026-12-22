@@ -56,6 +56,21 @@ public static partial class Native
         }
     }
 
+    [LibraryImport("ntdll.dll")] private static unsafe partial int NtQuerySystemInformation(int type, void* data, uint size, out uint used);
+    /// <summary>Uso de cada procesador lógico entre dos lecturas (0-100). Vacío si Windows no lo da.</summary>
+    public sealed unsafe class CoreSampler
+    {
+        private (long Idle, long Total)[] _last = [];
+        public CoreSampler() => Next();
+        public IReadOnlyList<double> Next()
+        {
+            // SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION: seis enteros de 64 bits; los tres primeros son inactivo, kernel (que lo incluye) y usuario.
+            var n = Environment.ProcessorCount; var raw = new long[n * 6]; uint used; fixed (long* p = raw) if (NtQuerySystemInformation(8, p, (uint)(raw.Length * 8), out used) != 0) return [];
+            var now = Enumerable.Range(0, (int)used / 48).Select(i => (raw[i * 6], raw[i * 6 + 1] + raw[i * 6 + 2])).ToArray(); var old = _last; _last = now; if (old.Length != now.Length) return [];
+            return now.Zip(old, (a, b) => a.Item2 <= b.Total ? 0 : Math.Clamp(100.0 * (a.Item2 - b.Total - (a.Item1 - b.Idle)) / (a.Item2 - b.Total), 0, 100)).ToList();
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct PowerStatus { public byte AcLine, BatteryFlag, BatteryPercent, SaverOn; public int LifeTime, FullLifeTime; }
     [LibraryImport("kernel32.dll", SetLastError = true)]
@@ -156,6 +171,19 @@ public static partial class Native
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool EnumDisplayDevices(string? device, uint index, ref DisplayDevice d, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool EnumDisplaySettings(string device, int mode, ref DevMode m);
 #pragma warning restore SYSLIB1054
+    [DllImport("user32.dll", EntryPoint = "ChangeDisplaySettingsExW", CharSet = CharSet.Unicode)] private static extern int ChangeDisplay(string device, ref DevMode m, nint wnd, uint flags, nint p);
+    /// <summary>Cambia solo la frecuencia. Se prueba antes de guardar y se comprueba después.</summary>
+    public static void SetRefresh(string device, int hz)
+    {
+        var cur = new DevMode { Size = (short)Marshal.SizeOf<DevMode>() }; if (!EnumDisplaySettings(device, -1, ref cur)) throw new InvalidOperationException("La pantalla ya no está conectada."); if (cur.Frequency == hz) return;
+        for (var i = 0; ; i++)
+        {
+            var m = new DevMode { Size = (short)Marshal.SizeOf<DevMode>() }; if (!EnumDisplaySettings(device, i, ref m)) throw new InvalidOperationException("La pantalla no ofrece esa frecuencia a la resolución actual.");
+            if (m.Width != cur.Width || m.Height != cur.Height || m.BitsPerPel != cur.BitsPerPel || m.Frequency != hz || (m.DisplayFlags & 2) != 0) continue;
+            m.Fields = 0x40000 | 0x80000 | 0x100000 | 0x400000; if (ChangeDisplay(device, ref m, 0, 2, 0) != 0) throw new InvalidOperationException("Windows rechazó esa frecuencia.");
+            if (ChangeDisplay(device, ref m, 0, 1, 0) != 0) throw new InvalidOperationException("No se pudo cambiar la frecuencia."); return;
+        }
+    }
     public sealed record Display(string Device, string Adapter, int Width, int Height, int Hz, int MaxHz);
     public static IReadOnlyList<Display> Displays()
     {
@@ -172,7 +200,7 @@ public static partial class Native
             {
                 var x = new DevMode { Size = (short)Marshal.SizeOf<DevMode>() };
                 if (!EnumDisplaySettings(d.Name, m, ref x)) break;
-                if (x.Width == cur.Width && x.Height == cur.Height) max = Math.Max(max, x.Frequency);
+                if (x.Width == cur.Width && x.Height == cur.Height && x.BitsPerPel == cur.BitsPerPel && (x.DisplayFlags & 2) == 0) max = Math.Max(max, x.Frequency);
             }
             list.Add(new(d.Name, d.Description, cur.Width, cur.Height, cur.Frequency, max));
         }

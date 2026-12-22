@@ -11,6 +11,8 @@ Console.OutputEncoding = System.Text.Encoding.UTF8;
 bool Has(string a) => args.Contains(a);
 var level = Has("--quick") ? AuditLevel.Quick : Has("--specialized") ? AuditLevel.Specialized : AuditLevel.Deep;
 using var stop = new CancellationTokenSource(); Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
+if (Has("--bench")) { foreach (var m in HardwareTest.Run(null, stop.Token)) Console.WriteLine($"{m.Name}: {m.Mean:N1} {m.Unit} (± {m.Spread:N1})"); return 0; }
+if (Has("--live")) { foreach (var x in LiveSensors.Watch(TimeSpan.FromSeconds(10), null, stop.Token)) Console.WriteLine(x); return 0; }
 var handlers = WindowsHandlers.Create(); var catalog = Catalog.CreateDefault(); var clock = System.Diagnostics.Stopwatch.StartNew();
 try
 {
