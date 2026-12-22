@@ -1,0 +1,60 @@
+# Arquitectura
+
+```
+Upo.App (WinUI 3)    Upo.Cli (auditoría en consola)
+        │                     │
+        ├── Upo.Diagnostics ──┤   módulos y descubrimiento, solo lectura
+        ├── Upo.Optimization ─┤   reglas, perfil, seguridad, ejecución y reversión
+        ├── Upo.Data ─────────┤   SQLite: diario de cambios, auditorías, errores y datos leídos
+        ├── Upo.Windows ──────┘   API de Windows, WMI, DXGI, ETW, restauración y manejadores de cambios
+        └── Upo.Online            único proyecto con acceso a internet: Steam, GitHub y Anthropic
+                    │
+                Upo.Core          modelos y contratos, sin dependencias
+```
+
+## Flujo
+
+1. `AuditEngine` ejecuta los `IScanModule` en paralelo limitado (de 1 a 4). Cada dato (`Fact`) guarda su fuente. Lo que falla se registra como `AuditGap`.
+2. En los niveles profundo y especializado, `DiscoveryEngine` enumera las fuentes que existen en este Windows y las lee mediante `ISourceConnector`. Quita duplicados, omite datos personales y guarda por lotes en `observaciones.db`.
+3. `RuleEngine` evalúa cada `Rule` y genera hallazgos y optimizaciones. Rechaza identificadores y cambios repetidos. Una regla sin datos termina en «faltan datos», nunca en «todo correcto».
+4. `SelectionModel` mantiene la selección individual y la conserva cuando llegan los datos profundos. Solo viene marcado lo de riesgo bajo.
+5. `ExecutionEngine.Prepare` comprueba seguridad, permisos, estado actual, conflictos y dependencias.
+6. `ExecuteAsync` repite las comprobaciones, guarda el valor original en disco, escribe, vuelve a leer y restaura si algo falla.
+7. `RevertAsync` restaura en orden inverso, no pisa valores modificados después y exige deshacer primero el cambio más reciente sobre un mismo ajuste.
+
+## Juegos, medición, asistente y actualizaciones
+
+- `GameInspector` lee la carpeta del juego: motor, tecnologías, antitrampas y configuración de Unreal. `GameAdvisor` lo compara con el equipo. No puntúa modelos de procesador o gráfica ni predice FPS.
+- `PresentTrace` mide fotogramas con los eventos ETW de DirectX. No se inyecta en el juego. Requiere administrador y no cubre siempre Vulkan ni OpenGL.
+- `SystemSampler` mide CPU, memoria, disco e interrupciones durante 60 s. `Measurements.Compare` solo habla de mejora si la diferencia supera la variación medida.
+- `Diagnosis` prepara el resumen local y el JSON del asistente. `ClaudeAdvisor` no declara herramientas y descarta los identificadores ajenos al catálogo. La persona ve el contenido exacto y lo confirma antes de cada envío.
+- `Updater` solo acepta instaladores del repositorio oficial y comprueba tamaño y SHA-256 antes de abrirlos. Los instaladores no llevan firma digital.
+- Nada de `Upo.Online` se ejecuta sin pulsar un botón.
+
+## Seguridad
+
+- Solo se modifica Windows mediante `ISettingHandler`. Cada manejador tiene una **lista cerrada** de destinos, comprobada al aplicar y al revertir.
+- No se ejecutan comandos ni scripts. El asistente solo puede referirse a identificadores del catálogo y no puede marcar ni aplicar cambios.
+- El punto de restauración de Windows es una protección adicional: la reversión depende del diario propio.
+- Los cambios de riesgo alto exigen una confirmación adicional.
+- `ServiceStartHandler` solo admite automático o manual en servicios de terceros; nunca «deshabilitado». Rechaza Windows, seguridad, controladores y actualizadores.
+- `TaskHandler` activa o desactiva; nunca borra ni crea tareas, y rechaza las de Windows.
+- Los valores de seguridad alterados solo se informan: ningún manejador puede escribirlos.
+- Las tareas irreversibles, como borrar archivos, quedan fuera: se muestran como acción manual.
+
+## Ampliar el catálogo
+
+| Quiero añadir | Dónde |
+|---|---|
+| Una fuente de datos | Un `ISourceConnector` registrado en `DiscoveryEngine.CreateDefault`, o una línea en `RegistryConnector.Areas` |
+| Un valor de Registro alterado | Una línea en `ConfigChecks.All`. Crea la lectura, la regla y, si indicas `Default`, la opción de restaurarlo |
+| Una regla o correlación | Un `Rule` en `SystemRules` o `SoftwareRules` |
+| Un tipo de cambio nuevo | Un `ISettingHandler` con lista cerrada, en `WindowsHandlers.Create` |
+
+Documenta la fuente y añade una prueba.
+
+Un ajuste sin fuente oficial se marca como `Evidence.Community`. Si las fuentes se contradicen, solo se informa.
+
+## Descartado tras consultar documentación
+
+`NetworkThrottlingIndex`, `SystemResponsiveness`, `TcpAckFrequency`, `LargeSystemCache`, `DisablePagingExecutive`, `Win32PrioritySeparation`, opciones de `bcdedit`, vaciar la memoria en espera, eliminar la paginación, desactivar SysMain y reducir protecciones de seguridad. No hay evidencia de beneficio general o ponen en riesgo el equipo. Si otro programa ya los cambió, la aplicación ofrece volver al valor de Windows, sin marcarlo.

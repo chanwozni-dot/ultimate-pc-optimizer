@@ -1,0 +1,67 @@
+name: CI
+on:
+  push: { branches: [main], tags: ['v*'] }
+  pull_request:
+permissions: { contents: read }
+env: { DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' }
+jobs:
+  probar:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, windows-2022] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Pruebas, con cambios reales que se revierten
+        env: { UPO_REAL_CHANGES: '1' }
+        run: dotnet test tests/Upo.Tests -c Release --logger "console;verbosity=detailed"
+      - name: Auditoría profunda como administrador
+        run: dotnet run --project src/Upo.Cli -c Release -- --deep
+      - name: Auditoría especializada como administrador
+        run: dotnet run --project src/Upo.Cli -c Release -- --specialized
+  instalador:
+    needs: probar
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Publicar aplicación
+        run: ./dev.ps1 publish
+      - name: Crear instalador
+        run: |
+          $v = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          if ($env:GITHUB_REF -like 'refs/tags/*' -and $env:GITHUB_REF_NAME -ne "v$v") { throw "La etiqueta $env:GITHUB_REF_NAME no coincide con la versión $v" }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc /Q "/DAppVersion=$v" installer\setup.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem artifacts\installer | Get-FileHash
+      - name: Instalar, abrir, reinstalar y desinstalar
+        run: |
+          $setup = (Get-ChildItem artifacts\installer\*-setup.exe).FullName; $dir = "$env:ProgramFiles\Ultimate PC Optimizer"; $data = "$env:LOCALAPPDATA\UltimatePcOptimizer"
+          function Install { $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru; if ($p.ExitCode) { throw "Instalador: $($p.ExitCode)" } }
+          Install
+          $app = Start-Process "$dir\UltimatePcOptimizer.exe" -PassThru; Start-Sleep 20
+          if ($app.HasExited) { Get-Content "$data\errores.log" -ErrorAction Ignore; throw "La aplicación se cerró: $($app.ExitCode)" }
+          $app.Refresh(); "Ventana: $($app.MainWindowTitle)"; if (-not $app.MainWindowHandle) { throw 'No hay ventana' }
+          $app.CloseMainWindow() | Out-Null; if (-not $app.WaitForExit(20000)) { throw 'No se cerró' }
+          if (Test-Path "$data\errores.log") { Get-Content "$data\errores.log"; throw 'La aplicación registró errores' }
+          Install
+          $p = Start-Process "$dir\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru; if ($p.ExitCode) { throw "Desinstalador: $($p.ExitCode)" }
+          Start-Sleep 5; if (Test-Path "$dir\UltimatePcOptimizer.exe") { throw 'Quedaron archivos' }; if (-not (Test-Path "$data\upo.db")) { throw 'Se perdió el historial' }
+      - uses: actions/upload-artifact@v4
+        with: { name: instalador, path: artifacts/installer/*-setup.exe }
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: instalador
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: instalador }
+      - run: gh release create "$GITHUB_REF_NAME" ./*-setup.exe --title "Ultimate PC Optimizer $GITHUB_REF_NAME" --notes-file docs/NOTAS.md
+        env: { GH_TOKEN: '${{ github.token }}' }

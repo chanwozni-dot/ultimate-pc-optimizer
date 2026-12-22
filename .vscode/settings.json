@@ -1,0 +1,1 @@
+{ "dotnetAcquisitionExtension.existingDotnetPath": [ { "extensionId": "ms-dotnettools.csharp", "path": "D:\\dev\\dotnet\\dotnet.exe" } ], "terminal.integrated.env.windows": { "DOTNET_ROOT": "D:\\dev\\dotnet", "NUGET_PACKAGES": "D:\\dev\\nuget" } }

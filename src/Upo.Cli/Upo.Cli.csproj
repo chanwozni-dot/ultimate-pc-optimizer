@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>upo-audit</AssemblyName><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Upo.Core\Upo.Core.csproj" />
+    <ProjectReference Include="..\Upo.Windows\Upo.Windows.csproj" />
+    <ProjectReference Include="..\Upo.Diagnostics\Upo.Diagnostics.csproj" />
+    <ProjectReference Include="..\Upo.Optimization\Upo.Optimization.csproj" />
+    <ProjectReference Include="..\Upo.Data\Upo.Data.csproj" />
+
+  </ItemGroup>
+</Project>

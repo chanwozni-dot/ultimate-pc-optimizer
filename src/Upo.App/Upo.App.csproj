@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>UltimatePcOptimizer</AssemblyName>
+    <RootNamespace>Upo.App</RootNamespace>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <Platforms>x64</Platforms><Platform>x64</Platform>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <PublishReadyToRun Condition="'$(Configuration)'=='Release'">true</PublishReadyToRun>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <Content Include="app.ico" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="..\Upo.Core\Upo.Core.csproj" />
+    <ProjectReference Include="..\Upo.Windows\Upo.Windows.csproj" />
+    <ProjectReference Include="..\Upo.Diagnostics\Upo.Diagnostics.csproj" />
+    <ProjectReference Include="..\Upo.Optimization\Upo.Optimization.csproj" />
+    <ProjectReference Include="..\Upo.Online\Upo.Online.csproj" />
+    <ProjectReference Include="..\Upo.Data\Upo.Data.csproj" />
+  </ItemGroup>
+  <!-- Sin MSIX, el SDK no publica la interfaz compilada y la aplicación no arrancaría. -->
+  <Target Name="PublishXaml" BeforeTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="CopyFilesToOutputDirectory">
+    <ItemGroup>
+      <CompiledUi Include="$(OutDir)*.xbf;$(OutDir)$(AssemblyName).pri" />
+      <ResolvedFileToPublish Include="@(CompiledUi)" RelativePath="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

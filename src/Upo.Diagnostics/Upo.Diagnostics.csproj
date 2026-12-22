@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Upo.Core\Upo.Core.csproj" />
+    <ProjectReference Include="..\Upo.Windows\Upo.Windows.csproj" />
+
+    <PackageReference Include="System.IO.Hashing" Version="10.0.16" />
+    <InternalsVisibleTo Include="Upo.Tests" />
+  </ItemGroup>
+</Project>
