@@ -50,6 +50,7 @@ Upo.App (WinUI 3)    Upo.Cli (auditoría en consola)
 |---|---|
 | Una fuente de datos | Un `ISourceConnector` registrado en `DiscoveryEngine.CreateDefault`, o una línea en `RegistryConnector.Areas` |
 | Un valor de Registro alterado | Una línea en `ConfigChecks.All`. Crea la lectura, la regla y, si indicas `Default`, la opción de restaurarlo |
+| Un ahorro mediante directiva oficial | Una línea en `LeanSettings.All`. Crea la lectura, la ficha y el permiso para escribirla |
 | Una regla o correlación | Un `Rule` en `SystemRules` o `SoftwareRules` |
 | Un tipo de cambio nuevo | Un `ISettingHandler` con lista cerrada, en `WindowsHandlers.Create` |
 

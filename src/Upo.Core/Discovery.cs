@@ -72,5 +72,7 @@ public sealed record StoreStartup(string Package, string TaskId, int State, stri
 public sealed record CrashInfo(string App, string Module, int Count);
 public sealed record SustainedLoad(string Name, string? Company, double Cpu);
 public sealed record DiskLoad(string Disk, double BusyPercent);
+/// <summary>Proceso cuya memoria privada creció en todas las lecturas.</summary>
+public sealed record MemoryGrowth(string Name, long From, long To, int Seconds);
 public sealed record ServiceFailure(string Service, int Count);
 public sealed record NetLink(string Name, bool Ethernet, long Mbps);

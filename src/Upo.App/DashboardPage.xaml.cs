@@ -15,7 +15,7 @@ public sealed partial class DashboardPage : Page
     public DashboardPage()
     {
         InitializeComponent();
-        Level.SelectedIndex = int.TryParse(S.Db?.GetPreference("nivel"), out var n) && n is >= 0 and <= 2 ? n : 1;
+        Level.SelectedIndex = int.TryParse(S.Db?.GetPreference("nivel"), out var n) && n is >= 0 and <= 3 ? n : 1;
         _timer.Tick += (_, _) => Live();
         Loaded += (_, _) => { S.Changed += Render; Render(); Ram(); _timer.Start(); };
         Unloaded += (_, _) => { S.Changed -= Render; _timer.Stop(); };
@@ -50,7 +50,7 @@ public sealed partial class DashboardPage : Page
             new("Temperaturas", r.Modules.First(m => m.Id == "thermal").Facts is { Count: > 0 } t ? string.Join(", ", t.Select(f => $"{f.Label}: {f.Display}")) : "No disponibles en este equipo"),
             new("Procesos", r.Text("proc.count")), new("Windows", $"{r.Text("os.name")} {r.Text("os.display")} ({r.Text("os.build")})"), new("Plan de energía", r.Text("power.scheme")) };
     }
-    private async void OnScan(object s, RoutedEventArgs e) { if (S.Scanning) S.CancelScan(); else { S.Db?.SetPreference("nivel", Level.SelectedIndex.ToString()); await S.ScanAsync((AuditLevel)Level.SelectedIndex); } }
+    private async void OnScan(object s, RoutedEventArgs e) { if (S.Scanning) S.CancelScan(); else { S.Db?.SetPreference("nivel", Level.SelectedIndex.ToString()); await S.ScanAsync((AuditLevel)Math.Min(2, Level.SelectedIndex), seconds: Level.SelectedIndex == 3 ? Upo.Diagnostics.Modules.SamplingModule.Long : 60); } }
     private void OnReport(object s, RoutedEventArgs e)
     {
         try { ReportText.Text = "Informe guardado en " + S.SaveReport(); }

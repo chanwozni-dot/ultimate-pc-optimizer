@@ -48,9 +48,21 @@ public static class SystemRules
             foreach (var g in c.Need<ProcessGroup>().Where(g => g.CpuPercent > 15 && !g.Name.StartsWith("upo-audit") && g.Name is not ("WmiPrvSE" or "UltimatePcOptimizer")))
                 c.Say(FindingState.Improvable, $"{g.Name} usa el {g.CpuPercent:0} % de la CPU", $"Medido durante 3 s{(g.Publisher is null ? "" : $", editor {g.Publisher}")}. Puede ser un pico puntual.", "Haz el análisis especializado para confirmar si se mantiene.", key: g.Name);
         });
-        yield return R("cpu.sustained", "Consumo sostenido × aplicación", Category.Cpu, "Muestra de 60 s", "Un programa mantiene más del 10 % de CPU durante 60 s", c =>
+        yield return R("cpu.sustained", "Consumo sostenido × aplicación", Category.Cpu, "Medición sostenida", "Un programa mantiene más del 10 % de CPU durante toda la medición", c =>
         {
-            foreach (var g in c.Need<SustainedLoad>().Where(g => g.Cpu > 10 && g.Name is not ("upo-audit" or "UltimatePcOptimizer"))) { c.Replaces("cpu.hog:" + g.Name); c.Say(FindingState.Problem, $"{g.Name} mantiene un {g.Cpu:0} % de CPU", $"Media de 60 s{(g.Company is null ? "" : $", editor {g.Company}")}.", "Si no lo estás usando, ciérralo o revisa por qué trabaja en segundo plano.", key: g.Name); }
+            foreach (var g in c.Need<SustainedLoad>().Where(g => g.Cpu > 10 && g.Name is not ("upo-audit" or "UltimatePcOptimizer"))) { c.Replaces("cpu.hog:" + g.Name); c.Say(FindingState.Problem, $"{g.Name} mantiene un {g.Cpu:0} % de CPU", $"Media de {c.Report.Text("sample.seconds")}{(g.Company is null ? "" : $", editor {g.Company}")}.", "Si no lo estás usando, ciérralo o revisa por qué trabaja en segundo plano.", key: g.Name); }
+        });
+        yield return R("mem.growth", "Programas cuya memoria no deja de crecer", Category.Memoria, "Memoria privada durante la medición de 5 min", "Un proceso crece en todas las lecturas y gana más de 100 MB", c =>
+        {
+            foreach (var g in c.Need<MemoryGrowth>().Where(g => g.To - g.From > 100L << 20 && g.Name is not ("upo-audit" or "UltimatePcOptimizer")).DistinctBy(g => g.Name)) c.Say(FindingState.Improvable, $"{g.Name} ganó {Mb(g.To - g.From)} en {g.Seconds / 60} minutos", $"Pasó de {Mb(g.From)} a {Mb(g.To)} sin bajar nunca. Puede ser una fuga o que esté trabajando.", "Reinicia ese programa. Si vuelve a crecer, actualízalo.", key: g.Name);
+        });
+        yield return R("mem.paging", "Falta de RAM × lecturas del disco", Category.Memoria, "Contador PageReads, medición sostenida", "Más de 50 lecturas por segundo con menos del 15 % de RAM libre", c =>
+        {
+            var reads = c.Num("sample.reads"); var low = c.Num("sample.ram.min"); if (reads > 50 && low < c.Num("mem.total") * 0.15) c.Say(FindingState.Problem, "Windows usa el disco porque falta RAM", $"{reads:0} lecturas por segundo de mediana, con un mínimo de {low:0.0} GB libres.", "Cierra programas antes de jugar. Si pasa a menudo, necesitas más RAM.");
+        });
+        yield return R("cpu.dpc", "Controladores que ocupan el procesador", Category.Cpu, "Contadores DPC e interrupciones, medición sostenida", "Superan el 15 % de la CPU de mediana", c =>
+        {
+            if (c.Num("sample.dpc") is > 15 and var v) c.Say(FindingState.Problem, $"Los controladores usan el {v:0} % del procesador", "Suele causar tirones y cortes de sonido.", "Actualiza los controladores de red, sonido y gráfica desde la web del fabricante.");
         });
         yield return new(new("cpu.max-capped", "CPU limitada por el plan de energía", Category.Cpu, "PowerReadACValueIndex", "El máximo de CPU con corriente es menor que 100 %") { Risk = RiskLevel.Medium, Benefit = "La CPU puede usar toda su frecuencia", Apply = "PowerWriteACValueIndex", Verify = "Relectura del valor", Revert = "Restaura el porcentaje original" }, c =>
         {
@@ -102,7 +114,7 @@ public static class SystemRules
             c.Say(pct < 10 ? FindingState.Problem : FindingState.Improvable, $"Quedan {Gb(v.Free):0} GB en {sys} ({pct:0} %)", "Windows necesita espacio para actualizaciones, paginación y temporales, y un SSD casi lleno escribe más lento." + (c.Report.Number("disk.temp") is > 1 and var t ? $" Hay {t:0.0} GB de temporales del usuario." : "") + (games.Count > 0 ? " Juegos grandes aquí: " + string.Join(", ", games.Select(g => $"{g.Name} ({Gb(g.SizeBytes!.Value):0} GB)")) + "." : ""),
                 "Usa Configuración > Almacenamiento." + (other is not null ? $" En {other.Letter} hay {Gb(other.Free):0} GB libres para archivos grandes." : ""));
         });
-        yield return R("disk.busy", "Disco saturado en reposo", Category.Almacenamiento, "Contador PhysicalDisk (60 s)", "La ocupación mediana supera el 60 %", c => { foreach (var d in c.Need<DiskLoad>().Where(d => d.BusyPercent > 60)) c.Say(FindingState.Problem, $"El disco {d.Disk} está ocupado al {d.BusyPercent:0} %", "Mediana de 60 s sin carga generada por el análisis.", "Mira en el Monitor de recursos qué proceso lee o escribe.", key: d.Disk); });
+        yield return R("disk.busy", "Disco saturado en reposo", Category.Almacenamiento, "Contador PhysicalDisk, medición sostenida", "La ocupación mediana supera el 60 %", c => { foreach (var d in c.Need<DiskLoad>().Where(d => d.BusyPercent > 60)) c.Say(FindingState.Problem, $"El disco {d.Disk} está ocupado al {d.BusyPercent:0} %", "Mediana de la medición, sin carga generada por el análisis.", "Mira en el Monitor de recursos qué proceso lee o escribe.", key: d.Disk); });
         yield return R("disk.wear", "Desgaste y errores de los discos", Category.Almacenamiento, "MSFT_StorageReliabilityCounter", "Desgaste ≥ 80 % o errores no corregidos", c =>
         {
             foreach (var g in c.Deep(@"root\Microsoft\Windows\Storage:MSFT_StorageReliabilityCounter").GroupBy(o => o.Instance))

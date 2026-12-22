@@ -53,7 +53,7 @@ public sealed class AppState
     public AppState(Database? db, string? error) { Db = db; DbError = error; Engine = db is null ? null : new(Handlers, db, Native.IsElevated); }
 
     /// <param name="refresh">Tras aplicar cambios: repite los módulos y conserva los datos profundos ya obtenidos.</param>
-    public async Task ScanAsync(AuditLevel level, bool refresh = false)
+    public async Task ScanAsync(AuditLevel level, bool refresh = false, int seconds = 60)
     {
         if (Scanning || Applying) return;
         using var cts = _cts = new CancellationTokenSource();
@@ -70,7 +70,7 @@ public sealed class AppState
             {
                 if (level == AuditLevel.Specialized)
                 {
-                    Step("Midiendo el uso del equipo durante 60 s", 0); report = await AuditEngine.ExtendAsync(report, new IScanModule[] { new SamplingModule() }, modules, cts.Token);
+                    Step($"Midiendo el uso del equipo durante {(seconds < 120 ? seconds + " s" : seconds / 60 + " min")}. Úsalo como siempre", 0); report = await AuditEngine.ExtendAsync(report, new IScanModule[] { new SamplingModule(seconds) }, modules, cts.Token);
                     await PublishAsync(AuditLevel.Quick, report, null);
                 }
                 Step("Descubriendo fuentes de información de Windows", 0);

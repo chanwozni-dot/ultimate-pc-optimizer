@@ -52,27 +52,44 @@ internal static class Processes
 }
 
 /// <summary>Medición prolongada, solo en el análisis especializado. Observa la carga existente; no genera estrés.</summary>
-public sealed class SamplingModule : IScanModule
+/// <summary>Observa el equipo sin generar carga. Cuanto más dura, más fiable es: solo la larga puede ver fugas de memoria.</summary>
+public sealed class SamplingModule(int seconds = 60) : IScanModule
 {
-    public const int Samples = 12;
-    public string Id => "sampling"; public string Name => "Medición sostenida (60 s)"; public Category Category => Category.Cpu; public TimeSpan Timeout => TimeSpan.FromSeconds(120);
+    public const int Step = 5; public const int Long = 300;
+    public string Id => "sampling"; public string Name => $"Medición sostenida ({seconds} s)"; public Category Category => Category.Cpu; public TimeSpan Timeout => TimeSpan.FromSeconds(seconds * 2);
+    private static double Median(List<double> l) => l.Order().ElementAt(l.Count / 2);
     public void Scan(ModuleResult r, AuditData data, CancellationToken ct)
     {
-        List<double> cpu = [], free = []; var disks = new Dictionary<string, List<double>>(); var sampler = new Native.CpuSampler();
+        var samples = Math.Max(2, seconds / Step); var sampler = new Native.CpuSampler(); var note = $"{samples} muestras en {seconds} s";
+        List<double> cpu = [], free = [], reads = [], dpc = [], queue = [], freq = [], gpu = []; var disks = new Dictionary<string, List<double>>(); var grow = new Dictionary<int, List<long>>();
+        void Keep(List<double> l, double? v) { if (v is { } x) l.Add(x); }
+        // Una consulta que falla en una muestra no invalida las demás: el dato queda sin publicar si no hubo ninguna.
+        void Ask(string query, Action<Dictionary<string, object?>> each) { try { foreach (var x in Wmi.Query(query, ct: ct)) each(x); } catch (Exception e) when (e is System.Management.ManagementException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { } }
         r.Try("Carga sostenida", () =>
         {
             var procs = Processes.Measure(TimeSpan.FromMilliseconds(100), out _, ct).ToDictionary(p => p.Pid); var start = Stopwatch.StartNew(); var a = Process.GetProcesses().ToDictionary(p => p.Id, p => { using (p) try { return p.TotalProcessorTime; } catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return TimeSpan.MinValue; } });
-            for (var i = 0; i < Samples; i++)
+            for (var i = 0; i < samples; i++)
             {
-                ct.WaitHandle.WaitOne(5000); ct.ThrowIfCancellationRequested(); cpu.Add(sampler.Next()); free.Add(Native.Memory().AvailPhys / 1073741824.0);
-                foreach (var d in Wmi.Query("SELECT Name,PercentIdleTime FROM Win32_PerfFormattedData_PerfDisk_PhysicalDisk WHERE Name<>'_Total'", ct: ct)) (disks.TryGetValue(d.Str("Name"), out var l) ? l : disks[d.Str("Name")] = []).Add(100 - Math.Min(100, d.Num("PercentIdleTime") ?? 100));
+                ct.WaitHandle.WaitOne(TimeSpan.FromSeconds(Math.Max(0, (i + 1) * Step - start.Elapsed.TotalSeconds))); ct.ThrowIfCancellationRequested(); cpu.Add(sampler.Next()); free.Add(Native.Memory().AvailPhys / 1073741824.0);
+                Ask("SELECT Name,PercentIdleTime FROM Win32_PerfFormattedData_PerfDisk_PhysicalDisk WHERE Name<>'_Total'", d => (disks.TryGetValue(d.Str("Name"), out var l) ? l : disks[d.Str("Name")] = []).Add(100 - Math.Min(100, d.Num("PercentIdleTime") ?? 100)));
+                Ask("SELECT PageReadsPersec FROM Win32_PerfFormattedData_PerfOS_Memory", d => Keep(reads, d.Num("PageReadsPersec")));
+                Ask("SELECT ProcessorQueueLength FROM Win32_PerfFormattedData_PerfOS_System", d => Keep(queue, d.Num("ProcessorQueueLength")));
+                Ask("SELECT PercentDPCTime,PercentInterruptTime,PercentProcessorPerformance FROM Win32_PerfFormattedData_Counters_ProcessorInformation WHERE Name='_Total'", d => { Keep(dpc, d.Num("PercentDPCTime") + d.Num("PercentInterruptTime")); Keep(freq, d.Num("PercentProcessorPerformance")); });
+                if (i % 6 == 0 || i == samples - 1) foreach (var p in Process.GetProcesses()) using (p) try { if (p.Id > 4) (grow.TryGetValue(p.Id, out var l) ? l : grow[p.Id] = []).Add(p.PrivateMemorySize64); } catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
             }
-            var ms = start.Elapsed.TotalMilliseconds * Environment.ProcessorCount; var top = new List<SustainedLoad>();
-            foreach (var p in Process.GetProcesses()) using (p) try { if (p.Id != 0 && a.TryGetValue(p.Id, out var o) && o != TimeSpan.MinValue && p.TotalProcessorTime >= o) top.Add(new(p.ProcessName, procs.GetValueOrDefault(p.Id)?.Company, 100 * (p.TotalProcessorTime - o).TotalMilliseconds / ms)); } catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+            var ms = start.Elapsed.TotalMilliseconds * Environment.ProcessorCount; var top = new List<SustainedLoad>(); var leaks = new List<MemoryGrowth>();
+            foreach (var p in Process.GetProcesses()) using (p) try
+            {
+                if (p.Id != 0 && a.TryGetValue(p.Id, out var o) && o != TimeSpan.MinValue && p.TotalProcessorTime >= o) top.Add(new(p.ProcessName, procs.GetValueOrDefault(p.Id)?.Company, 100 * (p.TotalProcessorTime - o).TotalMilliseconds / ms));
+                if (a.ContainsKey(p.Id) && grow.TryGetValue(p.Id, out var g) && g.Count >= 6 && g.Zip(g.Skip(1)).All(x => x.Second > x.First)) leaks.Add(new(p.ProcessName, g[0], g[^1], seconds));
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
             data.Set<SustainedLoad>(top.GroupBy(x => x.Name).Select(g => new SustainedLoad(g.Key, g.First().Company, g.Sum(x => x.Cpu))).OrderByDescending(x => x.Cpu).ToList());
-            data.Set<DiskLoad>(disks.Select(d => new DiskLoad(d.Key, d.Value.Order().ElementAt(d.Value.Count / 2))).ToList());
-            r.Add("sample.cpu", "CPU media en 60 s", cpu.Average(), "GetSystemTimes, 12 muestras", "%"); r.Add("sample.cpu.max", "CPU máxima en 60 s", cpu.Max(), "GetSystemTimes, 12 muestras", "%"); r.Add("sample.ram.min", "RAM libre mínima en 60 s", free.Min(), "GlobalMemoryStatusEx", "GB");
-            foreach (var d in disks) r.Add("sample.disk." + d.Key, $"Ocupación mediana del disco {d.Key}", d.Value.Order().ElementAt(d.Value.Count / 2), "Contador PhysicalDisk, 12 muestras", "%");
+            data.Set<DiskLoad>(disks.Select(d => new DiskLoad(d.Key, Median(d.Value))).ToList());
+            if (seconds >= Long) data.Set<MemoryGrowth>(leaks);
+            r.Add("sample.seconds", "Duración de la medición", seconds, "Reloj del sistema", "s"); r.Add("sample.cpu", "CPU media", cpu.Average(), "GetSystemTimes, " + note, "%"); r.Add("sample.cpu.max", "CPU máxima", cpu.Max(), "GetSystemTimes, " + note, "%"); r.Add("sample.ram.min", "RAM libre mínima", free.Min(), "GlobalMemoryStatusEx, " + note, "GB");
+            foreach (var d in disks) r.Add("sample.disk." + d.Key, $"Ocupación mediana del disco {d.Key}", Median(d.Value), "Contador PhysicalDisk, " + note, "%");
+            foreach (var (key, label, l, unit) in new[] { ("sample.reads", "Lecturas de disco por falta de RAM (mediana)", reads, "/s"), ("sample.dpc", "CPU en controladores: DPC e interrupciones (mediana)", dpc, "%"), ("sample.queue", "Hilos esperando procesador (mediana)", queue, "hilos"), ("sample.freq", "Rendimiento respecto a la frecuencia base (mediana)", freq, "%") }) if (l.Count > 0) r.Add(key, label, Median(l), "Contadores de rendimiento, " + note, unit); else r.Gap(label, "Windows no publicó el contador.");
         });
     }
 }

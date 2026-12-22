@@ -7,6 +7,7 @@
       <NavigationViewItem Content="Fuentes de datos" Tag="Sources"><NavigationViewItem.Icon><FontIcon Glyph="&#xE964;"/></NavigationViewItem.Icon></NavigationViewItem>
       <NavigationViewItem Content="Optimizaciones" Tag="Optimizations"><NavigationViewItem.Icon><FontIcon Glyph="&#xE9F5;"/></NavigationViewItem.Icon></NavigationViewItem>
       <NavigationViewItem Content="Videojuegos" Tag="Games"><NavigationViewItem.Icon><FontIcon Glyph="&#xE7FC;"/></NavigationViewItem.Icon></NavigationViewItem>
+      <NavigationViewItem Content="Simulacro" Tag="Simulator"><NavigationViewItem.Icon><FontIcon Glyph="&#xE9D2;"/></NavigationViewItem.Icon></NavigationViewItem>
       <NavigationViewItem Content="Medir" Tag="Measure"><NavigationViewItem.Icon><FontIcon Glyph="&#xEC4A;"/></NavigationViewItem.Icon></NavigationViewItem>
       <NavigationViewItem Content="Asistente" Tag="Assistant"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8BD;"/></NavigationViewItem.Icon></NavigationViewItem>
       <NavigationViewItem Content="Historial y restauración" Tag="History"><NavigationViewItem.Icon><FontIcon Glyph="&#xE81C;"/></NavigationViewItem.Icon></NavigationViewItem>
