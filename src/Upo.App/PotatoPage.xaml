@@ -1,0 +1,21 @@
+<Page x:Class="Upo.App.PotatoPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:Upo.App">
+  <ScrollViewer><StackPanel Padding="32,24" Spacing="16" MaxWidth="1000">
+    <Grid ColumnSpacing="24"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel Spacing="4"><TextBlock Text="Modo Potato" Style="{StaticResource H1}"/><TextBlock x:Name="Info" Style="{StaticResource Small}"/></StackPanel>
+      <Button x:Name="Toggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}" Click="OnToggle" MinWidth="240" MinHeight="44"/></Grid>
+    <TextBlock x:Name="Result" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Fortnite en este equipo" Style="{StaticResource H2}"/>
+      <TextBlock x:Name="Install" Style="{StaticResource Small}"/><TextBlock x:Name="Config" Style="{StaticResource Small}"/><TextBlock x:Name="Status" Style="{StaticResource Small}"/>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Qué cambiará en la configuración del juego" Style="{StaticResource H2}"/>
+      <TextBlock x:Name="Summary" Style="{StaticResource Small}"/>
+      <ItemsControl x:Name="Changes"><ItemsControl.ItemTemplate><DataTemplate x:DataType="local:Row"><Grid Padding="0,4" ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="380"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <TextBlock Text="{x:Bind Label}" TextWrapping="Wrap"/><TextBlock Grid.Column="1" Text="{x:Bind Value}" Style="{StaticResource Small}" VerticalAlignment="Center"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Cómo se hace sin dañar el juego" Style="{StaticResource H2}"/>
+      <TextBlock Style="{StaticResource Small}" Text="Solo se modifica el archivo de configuración que el propio Fortnite crea y lee en tu usuario (GameUserSettings.ini). No se tocan ejecutables, archivos de la instalación, anticheat ni archivos del sistema."/>
+      <TextBlock Style="{StaticResource Small}" Text="Antes de escribir se guarda una copia exacta del archivo original. Fortnite debe estar cerrado: si está abierto, el modo se niega a aplicar porque el juego sobrescribe su configuración al cerrarse. Los cambios se ven la próxima vez que abras el juego."/>
+      <TextBlock Style="{StaticResource Small}" Text="Restaurar devuelve tu archivo original tal como estaba antes de aplicar el modo. Si cambiaste ajustes dentro del juego después de aplicarlo, esos cambios también se pierden."/>
+      <TextBlock Style="{StaticResource Small}" Text="La resolución de la pantalla no se toca: lo que baja es la resolución 3D interna al 50 %, las texturas, sombras, efectos y todo lo demás. Los FPS se limitan a 60 para bajar calor y consumo."/>
+    </StackPanel></Border>
+  </StackPanel></ScrollViewer>
+</Page>

@@ -48,6 +48,8 @@ public sealed class AppState
         _turboTimer?.Stop(); _turboTimer = null; if (!Turbo.Active && !Turbo.Pending) return;
         var p = await Task.Run(Turbo.Stop); TurboLog = message + (p.Count == 0 ? " Energía, prioridades y pantalla restauradas." : " Quedó algo sin restaurar: " + string.Join(" ", p)); Changed?.Invoke();
     }
+    /// <summary>Modo Potato para Fortnite: detecta el juego y deja su configuración gráfica al mínimo con copia para restaurar.</summary>
+    public FortnitePotato Potato { get; } = FortnitePotato.CreateDefault();
     /// <summary>Vigilancia del botón Ahorro total: programas de fondo en modo eficiencia y su RAM liberada.</summary>
     public Savings Saver { get; } = new(Savings.DefaultPath);
     public string? SavingsLog { get; set; }

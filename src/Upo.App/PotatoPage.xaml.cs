@@ -1,0 +1,95 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Upo.Core;
+using Upo.Data;
+using Upo.Windows;
+
+namespace Upo.App;
+
+public sealed partial class PotatoPage : Page
+{
+    private static AppState S => App.State;
+    private bool _busy, _loaded;
+    private string? _install;
+    private bool _detected;
+    public PotatoPage()
+    {
+        InitializeComponent();
+        Loaded += (_, _) => { _loaded = true; S.Changed += Render; Render(); _ = DetectAsync(); };
+        Unloaded += (_, _) => { _loaded = false; S.Changed -= Render; };
+    }
+
+    private async Task DetectAsync()
+    {
+        try { _install = await Task.Run(FortnitePotato.FindInstall); } catch (Exception ex) { ErrorLog.Write("modo potato", ex); _install = null; }
+        _detected = true;
+        if (_loaded) { Render(); RefreshChanges(); }
+    }
+
+    private void Render()
+    {
+        var applied = S.Potato.Applied; var state = S.Potato.ReadState();
+        var hasConfig = File.Exists(FortnitePotato.DefaultConfigPath);
+        Toggle.Content = _busy ? "Un momento…" : applied ? "RESTAURAR GRÁFICOS ORIGINALES" : "APLICAR MODO POTATO";
+        Toggle.IsEnabled = !_busy && _detected && (applied || (_install is not null && hasConfig));
+        Info.Text = _busy ? "Trabajando…" : applied ? "Modo Potato activo en Fortnite. Pulsa el botón para volver a tu configuración original." : "Exclusivo para Fortnite: detecta el juego y lleva los gráficos al mínimo para PCs de bajos recursos. Un solo botón; se puede restaurar.";
+        Install.Text = !_detected ? "Buscando Fortnite en este equipo…" : _install is { } i ? $"Juego detectado en: {i}. Configuración en: {FortnitePotato.DefaultConfigPath}." : "No se encontró Fortnite. Se busca en los registros de Epic Games y en las carpetas habituales (C:\\Fortnite, C:\\Program Files\\Epic Games\\Fortnite, etc.).";
+        Config.Text = _detected && _install is not null && !hasConfig ? "Todavía no existe el archivo de configuración: abre Fortnite una vez, ciérralo y vuelve aquí." : "";
+        Status.Text = applied && state is not null ? $"Estado: modo Potato aplicado el {state.At:dd/MM/yyyy a las HH:mm}. Abre Fortnite para jugar con los gráficos al mínimo." : "Estado: sin aplicar. Tus ajustes actuales del juego no se han tocado."
+            + (S.Elevated ? "" : " Abriste la aplicación sin permisos de administrador: algunas funciones pueden quedar bloqueadas.");
+        if (!_detected) return;
+        RefreshChanges();
+    }
+
+    private void RefreshChanges()
+    {
+        if (!_detected) return;
+        var current = ReadCurrent(FortnitePotato.DefaultConfigPath);
+        var rows = FortnitePotato.Changes.Select(c => new Row(c.Name, current.TryGetValue((c.Section, c.Key), out var v) ? $"{v} → {c.Value}" : $"(no estaba) → {c.Value}")).ToList();
+        Changes.ItemsSource = rows.Count > 0 ? rows : null;
+        Summary.Text = $"Se ponen {FortnitePotato.Changes.Count} valores de la configuración del juego. Ahora mismo, {rows.Count(r => r.Value.Contains("(no estaba)"))} no estaban en el archivo y se añaden; el resto se cambia solo si no está ya al mínimo. La izquierda es tu valor actual y la derecha, el valor Potato.";
+    }
+
+    /// <summary>Valores actuales del archivo, por sección y clave, para mostrar antes → después.</summary>
+    private static Dictionary<(string, string), string> ReadCurrent(string path)
+    {
+        var map = new Dictionary<(string, string), string>();
+        try
+        {
+            if (!File.Exists(path)) return map;
+            var section = "";
+            foreach (var line in File.ReadLines(path))
+            {
+                var t = line.Trim();
+                if (t.Length > 1 && t[0] == '[' && t[^1] == ']') { section = t; continue; }
+                if (t.Length == 0 || t[0] is ';' or '#') continue;
+                var eq = t.IndexOf('=');
+                if (eq > 0) map[(section, t[..eq].Trim())] = t[(eq + 1)..].Trim();
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Write("modo potato", e); }
+        return map;
+    }
+
+    private async void OnToggle(object s, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        _busy = true; Render(); Result.Text = "";
+        try
+        {
+            var text = await Task.Run(() =>
+            {
+                if (S.Potato.Applied) return "Configuración restaurada. " + string.Join(" ", S.Potato.Restore());
+                var r = S.Potato.Apply();
+                return $"Modo Potato aplicado. {string.Join(" ", r.Notes)} Abre Fortnite para jugar con los gráficos al mínimo.";
+            });
+            Result.Text = text;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FileNotFoundException or IOException or UnauthorizedAccessException)
+        {
+            Result.Text = ex.Message; ErrorLog.Write("modo potato", ex);
+        }
+        catch (Exception ex) { Result.Text = "No se pudo completar: " + ModuleResult.Describe(ex); ErrorLog.Write("modo potato", ex); }
+        finally { _busy = false; if (_loaded) Render(); }
+    }
+}
