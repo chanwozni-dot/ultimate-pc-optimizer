@@ -50,6 +50,16 @@ public sealed class AppState
     }
     /// <summary>Modo Potato para Fortnite: detecta el juego y deja su configuración gráfica al mínimo con copia para restaurar.</summary>
     public FortnitePotato Potato { get; } = FortnitePotato.CreateDefault();
+    private Microsoft.UI.Xaml.DispatcherTimer? _potatoTimer;
+    /// <summary>Mientras el modo Potato está activo: cada 5 segundos pone el proceso de Fortnite en prioridad alta si se está abriendo o jugando.</summary>
+    public void StartPotatoWatch()
+    {
+        if (_potatoTimer is not null) return;
+        _potatoTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+        _potatoTimer.Tick += (_, _) => { try { FortnitePotato.BoostGamePriority(); } catch (Exception ex) { ErrorLog.Write("modo potato", ex); } };
+        _potatoTimer.Start();
+    }
+    public void StopPotatoWatch() { _potatoTimer?.Stop(); _potatoTimer = null; }
     /// <summary>Vigilancia del botón Ahorro total: programas de fondo en modo eficiencia y su RAM liberada.</summary>
     public Savings Saver { get; } = new(Savings.DefaultPath);
     public string? SavingsLog { get; set; }
@@ -68,7 +78,7 @@ public sealed class AppState
     }
     public event Action? Changed;
 
-    public AppState(Database? db, string? error) { Db = db; DbError = error; Engine = db is null ? null : new(Handlers, db, Native.IsElevated); }
+    public AppState(Database? db, string? error) { Db = db; DbError = error; Engine = db is null ? null : new(Handlers, db, Native.IsElevated); if (Potato.Applied) StartPotatoWatch(); }
 
     /// <param name="refresh">Tras aplicar cambios: repite los módulos y conserva los datos profundos ya obtenidos.</param>
     public async Task ScanAsync(AuditLevel level, bool refresh = false, int seconds = 60)

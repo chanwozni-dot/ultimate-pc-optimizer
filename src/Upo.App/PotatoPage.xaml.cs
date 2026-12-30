@@ -32,7 +32,7 @@ public sealed partial class PotatoPage : Page
         var hasConfig = File.Exists(FortnitePotato.DefaultConfigPath);
         Toggle.Content = _busy ? "Un momento…" : applied ? "RESTAURAR GRÁFICOS ORIGINALES" : "APLICAR MODO POTATO";
         Toggle.IsEnabled = !_busy && _detected && (applied || (_install is not null && hasConfig));
-        Info.Text = _busy ? "Trabajando…" : applied ? "Modo Potato activo en Fortnite. Pulsa el botón para volver a tu configuración original." : "Exclusivo para Fortnite: detecta el juego y lleva los gráficos al mínimo para PCs de bajos recursos. Un solo botón; se puede restaurar.";
+        Info.Text = _busy ? "Trabajando…" : applied ? "Modo Potato activo en Fortnite: gráficos al mínimo, sin tope de FPS y prioridad alta para el juego. Pulsa el botón para volver a tu configuración original." : "Exclusivo para Fortnite: detecta el juego, lleva los gráficos al mínimo y suma ajustes seguros para ganar FPS. Un solo botón; todo se puede restaurar.";
         Install.Text = !_detected ? "Buscando Fortnite en este equipo…" : _install is { } i ? $"Juego detectado en: {i}. Configuración en: {FortnitePotato.DefaultConfigPath}." : "No se encontró Fortnite. Se busca en los registros de Epic Games y en las carpetas habituales (C:\\Fortnite, C:\\Program Files\\Epic Games\\Fortnite, etc.).";
         Config.Text = _detected && _install is not null && !hasConfig ? "Todavía no existe el archivo de configuración: abre Fortnite una vez, ciérralo y vuelve aquí." : "";
         Status.Text = applied && state is not null ? $"Estado: modo Potato aplicado el {state.At:dd/MM/yyyy a las HH:mm}. Abre Fortnite para jugar con los gráficos al mínimo." : "Estado: sin aplicar. Tus ajustes actuales del juego no se han tocado."
@@ -47,7 +47,12 @@ public sealed partial class PotatoPage : Page
         var current = ReadCurrent(FortnitePotato.DefaultConfigPath);
         var rows = FortnitePotato.Changes.Select(c => new Row(c.Name, current.TryGetValue((c.Section, c.Key), out var v) ? $"{v} → {c.Value}" : $"(no estaba) → {c.Value}")).ToList();
         Changes.ItemsSource = rows.Count > 0 ? rows : null;
-        Summary.Text = $"Se ponen {FortnitePotato.Changes.Count} valores de la configuración del juego. Ahora mismo, {rows.Count(r => r.Value.Contains("(no estaba)"))} no estaban en el archivo y se añaden; el resto se cambia solo si no está ya al mínimo. La izquierda es tu valor actual y la derecha, el valor Potato.";
+        var extra = FortnitePotato.EngineChanges.Select(c => new Row(c.Name, $"Engine.ini: {c.Key}={c.Value}"))
+            .Concat(FortnitePotato.WindowsTweakNames.Select(n => new Row(n, "Solo Fortnite · se deshace al restaurar")))
+            .Concat([new Row("Prioridad alta del juego mientras juegas", "Automático · se aplica al abrir Fortnite")])
+            .ToList();
+        Extra.ItemsSource = extra;
+        Summary.Text = $"Se ponen {FortnitePotato.Changes.Count} valores en la configuración del juego (la izquierda es tu valor actual y la derecha, el valor Potato). Además se añaden {FortnitePotato.EngineChanges.Count} ajustes al motor en Engine.ini y 4 ajustes de Windows y prioridad, solo para Fortnite. Todo se revierte con el botón de restaurar.";
     }
 
     /// <summary>Valores actuales del archivo, por sección y clave, para mostrar antes → después.</summary>
@@ -77,13 +82,20 @@ public sealed partial class PotatoPage : Page
         _busy = true; Render(); Result.Text = "";
         try
         {
+            var restored = S.Potato.Applied;
             var text = await Task.Run(() =>
             {
-                if (S.Potato.Applied) return "Configuración restaurada. " + string.Join(" ", S.Potato.Restore());
+                if (restored)
+                {
+                    var notes = S.Potato.Restore();
+                    FortnitePotato.ResetGamePriority();
+                    return "Configuración restaurada. " + string.Join(" ", notes);
+                }
                 var r = S.Potato.Apply();
                 return $"Modo Potato aplicado. {string.Join(" ", r.Notes)} Abre Fortnite para jugar con los gráficos al mínimo.";
             });
             Result.Text = text;
+            if (restored) S.StopPotatoWatch(); else S.StartPotatoWatch();
         }
         catch (Exception ex) when (ex is InvalidOperationException or FileNotFoundException or IOException or UnauthorizedAccessException)
         {

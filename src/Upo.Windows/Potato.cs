@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Security;
 using System.Text.Json;
+using Microsoft.Win32;
 
 namespace Upo.Windows;
 
@@ -10,24 +12,35 @@ public sealed record PotatoChange(string Section, string Key, string Value, stri
 /// <summary>Resultado de aplicar el modo Potato. Changed cuenta los valores que cambian; AlreadyOk, los que ya estaban así.</summary>
 public sealed record PotatoApplyResult(string ConfigPath, string InstallPath, int Changed, int AlreadyOk, string BackupPath, IReadOnlyList<string> Notes);
 
+/// <summary>Un valor del registro que se cambió y su valor anterior (null si no existía).</summary>
+public sealed record RegistryBackup(string Key, string Name, string? OldValue);
+
 /// <summary>Lo necesario para restaurar: fecha, archivo de configuración y copia exacta original.</summary>
-public sealed record PotatoState(DateTimeOffset At, string Game, string ConfigPath, string BackupPath);
+public sealed record PotatoState(DateTimeOffset At, string Game, string ConfigPath, string BackupPath, bool EngineApplied = false, bool EngineExisted = false, bool WinApplied = false);
 
 /// <summary>
-/// Modo Potato para Fortnite: busca el juego, deja todos los ajustes gráficos en el mínimo y guarda una copia exacta de la configuración original.
-/// Solo escribe valores que el propio Fortnite guarda en su GameUserSettings.ini; no toca archivos de la instalación ni binarios.
+/// Modo Potato para Fortnite: busca el juego, deja todos los ajustes gráficos en el mínimo y suma capas seguras de FPS.
+/// Solo escribe valores que el propio Fortnite guarda (GameUserSettings.ini, Engine.ini), ajustes de Windows del usuario
+/// para los ejecutables de Fortnite y la prioridad del proceso mientras juega. No toca archivos de la instalación ni binarios.
 /// </summary>
-public sealed class FortnitePotato(string configPath, string statePath, string backupPath)
+public sealed class FortnitePotato(string configPath, string statePath, string backupPath, string? enginePath = null, string? engineBackupPath = null, string? winStatePath = null, bool system = true, bool checkGame = true)
 {
     public const string GameName = "FortNite";
-    private const string GameSection = "[/Script/FortniteGame.FortGameUserSettings]", ScaleSection = "[ScalabilityGroups]";
+    private const string GameSection = "[/Script/FortniteGame.FortGameUserSettings]", ScaleSection = "[ScalabilityGroups]", EngineSection = "[SystemSettings]";
     private const string CatalogId = "4fe75bbc5a674f4f9b356b5c90567da5";
 
     private static string DataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltimatePcOptimizer");
     public static string DefaultConfigPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FortniteGame", "Saved", "Config", "WindowsClient", "GameUserSettings.ini");
+    public static string DefaultEnginePath => Path.Combine(Path.GetDirectoryName(DefaultConfigPath)!, "Engine.ini");
     public static string DefaultStatePath => Path.Combine(DataDir, "potato-fortnite.json");
     public static string DefaultBackupPath => Path.Combine(DataDir, "potato", "Fortnite-GameUserSettings.ini.bak");
-    public static FortnitePotato CreateDefault() => new(DefaultConfigPath, DefaultStatePath, DefaultBackupPath);
+    public static string DefaultEngineBackupPath => Path.Combine(DataDir, "potato", "Fortnite-Engine.ini.bak");
+    public static string DefaultWinStatePath => Path.Combine(DataDir, "potato-fortnite-windows.json");
+    public static FortnitePotato CreateDefault() => new(DefaultConfigPath, DefaultStatePath, DefaultBackupPath, DefaultEnginePath, DefaultEngineBackupPath, DefaultWinStatePath, true);
+
+    private string Engine => enginePath ?? DefaultEnginePath;
+    private string EngineBackup => engineBackupPath ?? DefaultEngineBackupPath;
+    private string WinState => winStatePath ?? DefaultWinStatePath;
 
     /// <summary>Todo lo que escribe el modo Potato. Solo valores enteros, booleanos y porcentajes: nada de nombres internos que puedan cambiar entre versiones.</summary>
     public static readonly IReadOnlyList<PotatoChange> Changes =
@@ -47,7 +60,7 @@ public sealed class FortnitePotato(string configPath, string statePath, string b
         new(GameSection, "PreNaniteReflectionQuality", "0", "Reflejos previos a Nanite al mínimo"),
         new(GameSection, "PotentiallyUpscaledResolutionQuality", "50.000000", "Resolución 3D al 50 % cuando el juego escala la imagen"),
         new(GameSection, "NeverUpscaledResolutionQuality", "50.000000", "Resolución 3D al 50 % cuando el juego no escala la imagen"),
-        new(GameSection, "FrameRateLimit", "60.000000", "Límite de 60 FPS mientras juegas"),
+        new(GameSection, "FrameRateLimit", "0.000000", "Sin tope de FPS mientras juegas (el juego da todo lo que puede)"),
         new(GameSection, "FrontendFrameRateLimit", "60", "Límite de 60 FPS en los menús"),
         new(GameSection, "bAllowDownloadHighResMips", "False", "No descargar texturas de alta resolución (menos VRAM)"),
         new(GameSection, "bIsEnergySavingEnabledIdle", "True", "Ahorro de energía cuando estás quieto"),
@@ -65,6 +78,32 @@ public sealed class FortnitePotato(string configPath, string statePath, string b
         new(ScaleSection, "sg.FoliageQuality", "0", "Vegetación al mínimo"),
         new(ScaleSection, "sg.ShadingQuality", "0", "Sombreado al mínimo"),
         new(ScaleSection, "sg.LandscapeQuality", "0", "Terreno al mínimo"),
+    ];
+
+    /// <summary>Valores extra que el motor lee de Engine.ini. Si una versión del juego ignora una clave, no pasa nada.</summary>
+    public static readonly IReadOnlyList<PotatoChange> EngineChanges =
+    [
+        new(EngineSection, "r.AntiAliasingMethod", "0", "Antialiasing del motor desactivado"),
+        new(EngineSection, "r.MotionBlurQuality", "0", "Desenfoque de movimiento extra desactivado"),
+        new(EngineSection, "r.DepthOfFieldQuality", "0", "Desenfoque de fondo desactivado"),
+        new(EngineSection, "r.BloomQuality", "0", "Brillo (bloom) desactivado"),
+        new(EngineSection, "r.LensFlareQuality", "0", "Destellos de lente desactivados"),
+        new(EngineSection, "r.SceneColorFringeQuality", "0", "Aberración de color desactivada"),
+        new(EngineSection, "r.VolumetricFog", "0", "Niebla volumétrica desactivada"),
+        new(EngineSection, "r.LightShaftQuality", "0", "Rayos de luz desactivados"),
+        new(EngineSection, "r.SSR.Quality", "0", "Reflejos en pantalla desactivados"),
+        new(EngineSection, "r.Shadow.Virtual.Enable", "0", "Sombras virtuales desactivadas"),
+        new(EngineSection, "r.FastBlurThreshold", "0", "Desenfoque rápido desactivado"),
+        new(EngineSection, "r.OneFrameThreadLag", "0", "Un fotograma menos de espera entre CPU y GPU"),
+        new(EngineSection, "r.Streaming.LimitPoolSizeToVRAM", "1", "Memoria de texturas limitada a la VRAM"),
+    ];
+
+    /// <summary>Nombres legibles de los ajustes de Windows que se aplican solo a los ejecutables de Fortnite.</summary>
+    public static readonly IReadOnlyList<string> WindowsTweakNames =
+    [
+        "Optimizaciones de pantalla completa desactivadas para Fortnite",
+        "Gráfica de alto rendimiento forzada para Fortnite (portátiles con dos gráficas)",
+        "Presentación moderna (flip model) activada para Fortnite",
     ];
 
     // ---- Detección ----
@@ -138,6 +177,8 @@ public sealed class FortnitePotato(string configPath, string statePath, string b
         return null;
     }
 
+    private static readonly string[] GameProcesses = ["FortniteClient-Win64-Shipping", "FortniteClient-Win64-Shipping_EAC_EOS"];
+
     /// <summary>true si el juego está abierto. Con el juego abierto no se edita su configuración: al cerrarse la sobrescribiría.</summary>
     public static bool IsRunning()
     {
@@ -148,6 +189,118 @@ public sealed class FortnitePotato(string configPath, string statePath, string b
             finally { foreach (var p in list) p.Dispose(); }
         }
         return false;
+    }
+
+    // ---- Prioridad del juego mientras se juega ----
+    /// <summary>Pone los procesos de Fortnite en prioridad alta si están en prioridad normal o baja. Devuelve cuántos cambiaron.</summary>
+    public static int BoostGamePriority()
+    {
+        var n = 0;
+        foreach (var name in GameProcesses)
+        {
+            var list = Process.GetProcessesByName(name);
+            try
+            {
+                foreach (var p in list)
+                    try
+                    {
+                        if (p.PriorityClass is ProcessPriorityClass.Normal or ProcessPriorityClass.BelowNormal or ProcessPriorityClass.AboveNormal)
+                        { p.PriorityClass = ProcessPriorityClass.High; n++; }
+                    }
+                    catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException) { }
+            }
+            finally { foreach (var p in list) p.Dispose(); }
+        }
+        return n;
+    }
+
+    /// <summary>Devuelve los procesos de Fortnite a prioridad normal si siguen en prioridad alta.</summary>
+    public static int ResetGamePriority()
+    {
+        var n = 0;
+        foreach (var name in GameProcesses)
+        {
+            var list = Process.GetProcessesByName(name);
+            try
+            {
+                foreach (var p in list)
+                    try { if (p.PriorityClass == ProcessPriorityClass.High) { p.PriorityClass = ProcessPriorityClass.Normal; n++; } }
+                    catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException) { }
+            }
+            finally { foreach (var p in list) p.Dispose(); }
+        }
+        return n;
+    }
+
+    // ---- Ajustes de Windows solo para Fortnite (HKCU, reversibles) ----
+    private const string LayersKey = @"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers";
+    private const string GpuKey = @"Software\Microsoft\DirectX\UserGpuPreferences";
+    private static readonly string[] GameExes = ["FortniteClient-Win64-Shipping.exe", "FortniteClient-Win64-Shipping_EAC_EOS.exe"];
+
+    /// <summary>Rutas de los ejecutables del juego que reciben los ajustes de Windows.</summary>
+    public static IReadOnlyList<string> GameExecutables(string install) =>
+        Directory.Exists(install) ? GameExes.Select(n => Path.Combine(install, "FortniteGame", "Binaries", "Win64", n)).Where(File.Exists).ToList() : [];
+
+    /// <summary>Texto de preferencia gráfica de Windows: gráfica potente (GpuPreference=2) y presentación moderna, conservando lo demás.</summary>
+    public static string MergeGpuPreference(string? existing)
+    {
+        var parts = (existing ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim())
+            .Where(p => p.Length > 0 && !p.StartsWith("GpuPreference=", StringComparison.OrdinalIgnoreCase) && !p.StartsWith("SwapEffectUpgradeEnable=", StringComparison.OrdinalIgnoreCase)).ToList();
+        parts.Add("GpuPreference=2"); parts.Add("SwapEffectUpgradeEnable=1");
+        return string.Join(";", parts) + ";";
+    }
+
+    private static List<RegistryBackup> ReadBackups(string path)
+    {
+        if (!File.Exists(path)) return [];
+        try { return JsonSerializer.Deserialize<List<RegistryBackup>>(File.ReadAllText(path)) ?? []; }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return []; }
+    }
+
+    /// <summary>Aplica los ajustes de Windows a los ejecutables de Fortnite. Guarda el valor anterior de cada uno antes de cambiarlo. Devuelve cuántos valores cambiaron.</summary>
+    private static int ApplyWindowsTweaks(string install, string winStatePath)
+    {
+        var plan = new List<(string Sub, string Name, string Value)>();
+        foreach (var exe in GameExecutables(install))
+        {
+            plan.Add((LayersKey, exe, "~ DISABLEDXMAXIMIZEDWINDOWEDMODE"));
+            string? current = null;
+            using (var read = Registry.CurrentUser.OpenSubKey(GpuKey, false)) current = read?.GetValue(exe) as string;
+            plan.Add((GpuKey, exe, MergeGpuPreference(current)));
+        }
+        var backups = ReadBackups(winStatePath);
+        var changed = 0;
+        foreach (var (sub, name, value) in plan)
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(sub, true);
+            var old = key.GetValue(name) as string;
+            if (old == value) continue;
+            if (!backups.Any(b => b.Key == sub && b.Name == name)) backups.Add(new(sub, name, old));
+            key.SetValue(name, value, RegistryValueKind.String);
+            changed++;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(winStatePath)!);
+        File.WriteAllText(winStatePath, JsonSerializer.Serialize(backups));
+        return changed;
+    }
+
+    /// <summary>Deshace los ajustes de Windows: vuelve al valor anterior o borra el valor si antes no existía.</summary>
+    private static int RestoreWindowsTweaks(string winStatePath)
+    {
+        var backups = ReadBackups(winStatePath);
+        var undone = 0;
+        foreach (var b in backups)
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(b.Key, true);
+                if (key is null) continue;
+                if (b.OldValue is null) key.DeleteValue(b.Name, false);
+                else key.SetValue(b.Name, b.OldValue, RegistryValueKind.String);
+                undone++;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException) { }
+        if (File.Exists(winStatePath)) File.Delete(winStatePath);
+        return undone;
     }
 
     // ---- Estado ----
@@ -170,13 +323,12 @@ public sealed class FortnitePotato(string configPath, string statePath, string b
         return eq > 0 ? t[..eq].Trim() : null;
     }
 
-    /// <summary>Devuelve el texto con todos los valores de Changes puestos. Conserva el resto del archivo tal cual, con sus secciones y sus saltos de línea.</summary>
-    public static (string Text, int Changed, int AlreadyOk) Rewrite(string text)
+    private static (string Text, int Changed, int AlreadyOk) RewriteWith(string text, IReadOnlyList<PotatoChange> changes)
     {
         var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         var lines = text.Split(newline).ToList();
         var changed = 0; var already = 0;
-        foreach (var group in Changes.GroupBy(c => c.Section))
+        foreach (var group in changes.GroupBy(c => c.Section))
         {
             var header = group.Key;
             var start = lines.FindIndex(l => l.Trim().Equals(header, StringComparison.OrdinalIgnoreCase));
@@ -211,11 +363,27 @@ public sealed class FortnitePotato(string configPath, string statePath, string b
         return (string.Join(newline, lines), changed, already);
     }
 
+    /// <summary>Devuelve el texto con todos los valores de Changes puestos. Conserva el resto del archivo tal cual, con sus secciones y sus saltos de línea.</summary>
+    public static (string Text, int Changed, int AlreadyOk) Rewrite(string text) => RewriteWith(text, Changes);
+
+    /// <summary>Lo mismo para Engine.ini: pone los valores de EngineChanges en [SystemSettings] y conserva lo demás.</summary>
+    public static (string Text, int Changed, int AlreadyOk) RewriteEngine(string text) => RewriteWith(text, EngineChanges);
+
+    private static void WriteAtomic(string path, string text)
+    {
+        var attrs = File.GetAttributes(path);
+        if ((attrs & FileAttributes.ReadOnly) != 0) File.SetAttributes(path, attrs & ~FileAttributes.ReadOnly);
+        var tmp = path + ".upo.tmp";
+        File.WriteAllText(tmp, text, new System.Text.UTF8Encoding(false));
+        File.Move(tmp, path, true);
+    }
+
     public PotatoApplyResult Apply()
     {
-        if (IsRunning()) throw new InvalidOperationException("Fortnite está abierto. Ciérralo antes de aplicar el modo Potato: si sigue abierto, al cerrarse sobrescribe la configuración.");
+        if (checkGame && IsRunning()) throw new InvalidOperationException("Fortnite está abierto. Ciérralo antes de aplicar el modo Potato: si sigue abierto, al cerrarse sobrescribe la configuración.");
         if (!File.Exists(configPath)) throw new FileNotFoundException("No existe la configuración de Fortnite. Abre el juego una vez, ciérralo y vuelve a probar.", configPath);
         var install = FindInstall() ?? "";
+        var old = ReadState();
         var (text, changed, already) = Rewrite(File.ReadAllText(configPath));
         var notes = new List<string>();
         if (!File.Exists(backupPath))
@@ -227,24 +395,61 @@ public sealed class FortnitePotato(string configPath, string statePath, string b
         else notes.Add("Se conserva la copia original de la primera vez.");
         if (changed > 0)
         {
-            var attrs = File.GetAttributes(configPath);
-            if ((attrs & FileAttributes.ReadOnly) != 0) { File.SetAttributes(configPath, attrs & ~FileAttributes.ReadOnly); notes.Add("Se quitó la marca de solo lectura para poder guardar."); }
-            var tmp = configPath + ".upo.tmp";
-            File.WriteAllText(tmp, text, new System.Text.UTF8Encoding(false));
-            File.Move(tmp, configPath, true);
-            notes.Add($"{changed} valores cambiados y {already} ya estaban al mínimo.");
+            WriteAtomic(configPath, text);
+            notes.Add($"Juego: {changed} valores cambiados y {already} ya estaban al mínimo.");
         }
-        else notes.Add($"Los {already} valores ya estaban al mínimo; no hizo falta cambiar el archivo.");
+        else notes.Add($"Juego: los {already} valores ya estaban al mínimo; no hizo falta cambiar el archivo.");
+
+        // Engine.ini: ajustes extra de gráficos del motor.
+        var engineApplied = false; var engineExisted = false;
+        Directory.CreateDirectory(Path.GetDirectoryName(Engine)!);
+        if (old is { EngineApplied: true } o) engineExisted = o.EngineExisted;
+        else
+        {
+            engineExisted = File.Exists(Engine);
+            if (engineExisted && !File.Exists(EngineBackup)) File.Copy(Engine, EngineBackup, false);
+            else if (!engineExisted && File.Exists(EngineBackup)) File.Delete(EngineBackup);
+        }
+        var (engineText, engineChanged, engineAlready) = RewriteEngine(File.Exists(Engine) ? File.ReadAllText(Engine) : "");
+        if (engineChanged > 0) WriteAtomicOrCreate(Engine, engineText);
+        engineApplied = true;
+        notes.Add($"Motor (Engine.ini): {engineChanged} ajustes extra añadidos y {engineAlready} ya estaban.");
+
+        // Ajustes de Windows solo para los ejecutables de Fortnite (HKCU).
+        var winApplied = old?.WinApplied == true || File.Exists(WinState);
+        if (system && install.Length > 0 && GameExecutables(install).Count > 0)
+        {
+            try
+            {
+                var n = ApplyWindowsTweaks(install, WinState);
+                winApplied = File.Exists(WinState);
+                notes.Add(n > 0 ? $"Windows: {n} ajustes aplicados solo a Fortnite (se pueden deshacer)." : "Windows: los ajustes para Fortnite ya estaban puestos.");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
+            {
+                notes.Add("Windows: no se pudieron aplicar los ajustes para Fortnite. " + e.Message);
+            }
+        }
+
         Directory.CreateDirectory(Path.GetDirectoryName(statePath)!);
-        File.WriteAllText(statePath, JsonSerializer.Serialize(new PotatoState(DateTimeOffset.Now, GameName, configPath, backupPath)));
+        File.WriteAllText(statePath, JsonSerializer.Serialize(new PotatoState(DateTimeOffset.Now, GameName, configPath, backupPath, engineApplied, engineExisted, winApplied)));
         return new(configPath, install, changed, already, backupPath, notes);
+    }
+
+    private static void WriteAtomicOrCreate(string path, string text)
+    {
+        if (File.Exists(path)) { WriteAtomic(path, text); return; }
+        var tmp = path + ".upo.tmp";
+        File.WriteAllText(tmp, text, new System.Text.UTF8Encoding(false));
+        File.Move(tmp, path, true);
     }
 
     /// <summary>Devuelve la copia original sobre la configuración actual. Todo lo que hayas cambiado en el juego después de aplicar el modo Potato se pierde: vuelven tus ajustes de antes.</summary>
     public IReadOnlyList<string> Restore()
     {
-        if (IsRunning()) throw new InvalidOperationException("Fortnite está abierto. Ciérralo antes de restaurar la configuración.");
+        if (checkGame && IsRunning()) throw new InvalidOperationException("Fortnite está abierto. Ciérralo antes de restaurar la configuración.");
         var notes = new List<string>();
+        var state = ReadState();
         if (File.Exists(backupPath))
         {
             if (File.Exists(configPath))
@@ -257,8 +462,27 @@ public sealed class FortnitePotato(string configPath, string statePath, string b
             File.Delete(backupPath);
             notes.Add("Configuración original restaurada.");
         }
-        else notes.Add("No hay copia guardada: no se cambió nada.");
+        else notes.Add("No hay copia guardada de la configuración: no se cambió nada.");
+        if (state is { EngineApplied: true })
+        {
+            if (state.EngineExisted)
+            {
+                if (File.Exists(EngineBackup)) { File.Copy(EngineBackup, Engine, true); File.Delete(EngineBackup); notes.Add("Engine.ini original restaurado."); }
+            }
+            else if (File.Exists(Engine)) { File.Delete(Engine); notes.Add("Se quitó el Engine.ini que creó el modo Potato."); }
+        }
+        if ((state?.WinApplied == true || File.Exists(WinState)) && WinStateExisted())
+        {
+            try
+            {
+                var n = RestoreWindowsTweaks(WinState);
+                if (n > 0) notes.Add($"Ajustes de Windows para Fortnite deshechos ({n}).");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException) { notes.Add("Windows: no se pudieron deshacer los ajustes. " + e.Message); }
+        }
         if (File.Exists(statePath)) File.Delete(statePath);
         return notes;
     }
+
+    private bool WinStateExisted() => File.Exists(WinState);
 }
