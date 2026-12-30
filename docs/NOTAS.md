@@ -1,13 +1,12 @@
-Nueva sección CPU y GPU, y muchas más opciones.
+Ahorro total con un solo botón, y más ajustes de ahorro.
 
-- Sensores en vivo del procesador y la gráfica: uso, frecuencia, temperatura, memoria de vídeo y consumo, si el controlador los da.
-- Detector de lo que limita tu juego: procesador, gráfica, memoria o ninguno. Dice qué bajar para ganar FPS y qué subir para ganar calidad.
-- Prueba de rendimiento de 25 segundos para comparar antes y después de un ajuste.
-- Ajustes nuevos: turbo, modo de energía, núcleos, refrigeración, PCI Express, USB, Wi-Fi, frecuencia de la pantalla, programación de GPU por hardware y HDR automático. Solo se ofrecen si convienen a tu equipo.
-- Lectura de gráficas NVIDIA con la biblioteca oficial de su controlador, incluido qué las frena.
-- Cualquier análisis evalúa al menos 100 opciones, contando las que ya están bien. Las opcionales nunca vienen marcadas: su ganancia es pequeña y algunas quitan funciones.
-- Botón para marcar solo las recomendadas.
+- Nuevo modo Ahorro total: un botón aplica de una vez todos los ajustes de ahorro de CPU, RAM, VRAM y red, guarda cada valor original y los verifica.
+- Mientras está activo, cada 20 segundos pasa los programas de fondo al modo de eficiencia del procesador, les baja la prioridad y les pide que suelten la RAM que no usan. El programa en primer plano no se toca y recupera su velocidad al instante. Los procesos de voz y grabación quedan fuera.
+- Al detenerlo se restauran las prioridades. Los ajustes de Windows siguen aplicados y se deshacen en Historial y restauración.
+- Más de 50 ajustes nuevos de ahorro: eficiencia y descargas en Edge; IA, sincronización y métricas en Chrome; contenido en la nube, widgets, Copilot, búsqueda web, diagnósticos y contenido de Microsoft en Windows; y el plan Economizador como optimización reversible.
+- Los ajustes nuevos son opcionales: en el catálogo normal nunca vienen marcados. El botón Ahorro total sí los aplica todos.
+- La interfaz avisa si intentas activar Ahorro total y Máximo rendimiento a la vez: los dos cambian la prioridad de los mismos procesos.
 
-La mejora depende del equipo y puede ser nula si Windows ya está bien configurado. No hay overclock ni cambios de voltaje.
+La mejora depende del equipo y puede ser nula si Windows ya está bien configurado. El número de ajustes que se aplican depende de los programas instalados y de los permisos: sin administrador, los que lo piden quedan bloqueados y se indican.
 
-El instalador no tiene firma digital, así que SmartScreen puede mostrar un aviso. No se ha probado en Windows 10, portátiles ni gráficas NVIDIA o Intel reales. Tampoco se ha probado el cambio de frecuencia en una pantalla que admita más de la que usa.
+El instalador no tiene firma digital, así que SmartScreen puede mostrar un aviso. No se ha probado en Windows 10, portátiles ni gráficas NVIDIA o Intel reales.

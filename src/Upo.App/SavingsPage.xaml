@@ -1,0 +1,16 @@
+<Page x:Class="Upo.App.SavingsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:Upo.App">
+  <ScrollViewer><StackPanel Padding="32,24" Spacing="16" MaxWidth="1000">
+    <Grid ColumnSpacing="24"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel Spacing="4"><TextBlock Text="Ahorro total" Style="{StaticResource H1}"/><TextBlock x:Name="Info" Style="{StaticResource Small}"/></StackPanel>
+      <Button x:Name="Toggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}" Click="OnToggle" MinWidth="200" MinHeight="44"/></Grid>
+    <TextBlock x:Name="Result" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Un solo botón, todo el ahorro" Style="{StaticResource H2}"/>
+      <TextBlock x:Name="What" Style="{StaticResource Small}"/>
+      <ItemsControl x:Name="Counts"><ItemsControl.ItemTemplate><DataTemplate x:DataType="local:Row"><Grid Padding="0,5" ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="240"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <TextBlock Text="{x:Bind Label}" Style="{StaticResource Small}"/><TextBlock Grid.Column="1" Text="{x:Bind Value}" TextWrapping="Wrap"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Mientras está activo" Style="{StaticResource H2}"/>
+      <TextBlock Style="{StaticResource Small}" Text="Cada 20 segundos revisa los programas de fondo: baja su prioridad, los pasa al modo de eficiencia del procesador y les pide que suelten la RAM que no están usando. El programa que tienes delante no se toca: si algo pasa a primer plano, recupera su velocidad al instante. Voz, grabación y la propia aplicación quedan fuera."/>
+      <TextBlock Style="{StaticResource Small}" Text="Al detenerlo se restauran las prioridades. Los ajustes de Windows, Edge, Chrome, efectos visuales y energía siguen aplicados: se revierten desde Historial y restauración, o se deshacen uno a uno en Optimizaciones."/>
+    </StackPanel></Border>
+  </StackPanel></ScrollViewer>
+</Page>

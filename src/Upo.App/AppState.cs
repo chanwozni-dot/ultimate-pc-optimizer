@@ -48,6 +48,22 @@ public sealed class AppState
         _turboTimer?.Stop(); _turboTimer = null; if (!Turbo.Active && !Turbo.Pending) return;
         var p = await Task.Run(Turbo.Stop); TurboLog = message + (p.Count == 0 ? " Energía, prioridades y pantalla restauradas." : " Quedó algo sin restaurar: " + string.Join(" ", p)); Changed?.Invoke();
     }
+    /// <summary>Vigilancia del botón Ahorro total: programas de fondo en modo eficiencia y su RAM liberada.</summary>
+    public Savings Saver { get; } = new(Savings.DefaultPath);
+    public string? SavingsLog { get; set; }
+    private Microsoft.UI.Xaml.DispatcherTimer? _savingsTimer;
+    public async Task StartSavingsAsync()
+    {
+        SavingsLog = string.Join("\n", await Task.Run(Saver.Start));
+        _savingsTimer?.Stop(); _savingsTimer = new() { Interval = TimeSpan.FromSeconds(20) };
+        _savingsTimer.Tick += (_, _) => { try { Saver.Tick(); } catch (Exception ex) { ErrorLog.Write("modo ahorro", ex); } };
+        _savingsTimer.Start(); Changed?.Invoke();
+    }
+    public async Task StopSavingsAsync(string message)
+    {
+        _savingsTimer?.Stop(); _savingsTimer = null; if (!Saver.Active && !Saver.Pending) return;
+        var p = await Task.Run(Saver.Stop); SavingsLog = message + (p.Count == 0 ? " Prioridades de los programas restauradas." : " Quedó algo sin restaurar: " + string.Join(" ", p)); Changed?.Invoke();
+    }
     public event Action? Changed;
 
     public AppState(Database? db, string? error) { Db = db; DbError = error; Engine = db is null ? null : new(Handlers, db, Native.IsElevated); }

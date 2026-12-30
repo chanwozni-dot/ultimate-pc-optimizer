@@ -15,6 +15,7 @@
 | 11. Actualizaciones | Hecha | Desde GitHub, bajo petición y con huella SHA-256. El salto de 0.2.0 a 0.3.0 está pendiente de probar |
 | 12. Pruebas en otros equipos | Parcial | Automáticas en Windows Server 2022 y 2025, además del equipo de desarrollo. Faltan Windows 10, portátiles, gráficos híbridos, NVIDIA e Intel |
 | Modo máximo rendimiento | Hecha | Falta medir los FPS que gana en un equipo real con gráficos integrados |
+| Ahorro total | Hecha | Un botón aplica todos los ajustes de ahorro (más de 170 evaluados) y vigila los programas de fondo con EcoQoS y liberación de RAM. Falta medir de forma sostenida cuánto baja el consumo en un portátil real |
 | Simulacro de Cyberpunk 2077 | Hecha | Los FPS salvo el dato de partida son estimaciones. Falta contrastarlas en un equipo real |
 | CPU y GPU | Hecha | La lectura de NVIDIA se probó con un controlador simulado, no con una placa real. Falta usar el detector de límites en un juego y probar el cambio de frecuencia en una pantalla que admita más |
 | 100 opciones como mínimo | Hecha | Una prueba lo comprueba en el análisis rápido. Cuenta lo ya optimizado; excluye lo incompatible |

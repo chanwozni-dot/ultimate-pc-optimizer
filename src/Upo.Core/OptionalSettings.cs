@@ -13,7 +13,7 @@ public static class OptionalSettings
     private static LeanSetting C(string value, int v, string name, string reason, string loss, string benefit = Ram, bool costly = false) => new("opt.chrome." + value.ToLowerInvariant(), Chrome + value, v, "Chrome: " + name, Category.Aplicaciones, reason, benefit, loss, "https://chromeenterprise.google/policies/") { App = "chrome.exe", Optional = true, Costly = costly };
     private static LeanSetting W(string id, string address, int v, string name, Category c, string reason, string loss, string doc, string benefit = Net, int build = 0, bool costly = false) => new("opt.win." + id, address, v, "Windows: " + name, c, reason, benefit, loss, doc) { MinBuild = build, Optional = true, Costly = costly };
 
-    public static readonly IReadOnlyList<LeanSetting> All =
+    private static readonly IReadOnlyList<LeanSetting> Own =
     [
         // ---- Edge ----
         E("SleepingTabsEnabled", 1, "asegurar que las pestañas duerman", "Una pestaña dormida libera CPU y parte de su RAM.", "Alguna página tarda un instante en despertar."),
@@ -131,4 +131,7 @@ public static class OptionalSettings
         W("taskbar-share", Advanced + "TaskbarSn", 0, "no ofrecer compartir ventanas desde la barra", Category.Procesos, "Añade una acción a las miniaturas durante una llamada.", "Tendrás que compartir desde el programa.", W11, Desk, 22000),
         W("taskbar-flash", Advanced + "TaskbarFlashing", 0, "sin parpadeos en la barra de tareas", Category.Procesos, "Los programas parpadean para pedir atención.", "Puedes tardar más en ver un aviso.", W11, "Menos distracciones. No mejora el rendimiento.", 22000),
     ];
+
+    /// <summary>Las de este archivo más las de SavingsSettings. Añadir una lista nueva aquí la hace leer, ofrecer y revertir sola.</summary>
+    public static readonly IReadOnlyList<LeanSetting> All = [.. Own, .. SavingsSettings.All];
 }

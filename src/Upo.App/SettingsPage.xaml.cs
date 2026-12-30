@@ -39,7 +39,7 @@ public sealed partial class SettingsPage : Page
         {
             using var http = Http.Create(TimeSpan.FromMinutes(30)); var path = await new Updater(http).DownloadAsync(_release, new Progress<double>(v => UpdateBar.Value = v));
             if (App.State.Applying) { UpdateText.Text = "Espera a que terminen los cambios en curso y vuelve a pulsar."; return; }
-            await Task.Run(() => Updater.Launch(path, _release.Sha256!)); App.State.CancelScan(); await App.State.StopTurboAsync("Modo terminado para actualizar."); Application.Current.Exit();
+            await Task.Run(() => Updater.Launch(path, _release.Sha256!)); await App.State.StopSavingsAsync("Ahorro terminado para actualizar."); App.State.CancelScan(); await App.State.StopTurboAsync("Modo terminado para actualizar."); Application.Current.Exit();
         }
         catch (Exception ex) { ErrorLog.Write("actualizar", ex); UpdateText.Text = "No se pudo actualizar: " + ex.Message; }
         finally { CheckButton.IsEnabled = InstallButton.IsEnabled = true; UpdateBar.Visibility = Visibility.Collapsed; }

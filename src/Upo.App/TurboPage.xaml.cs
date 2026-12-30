@@ -48,7 +48,9 @@ public sealed partial class TurboPage : Page
 
     private async void OnToggle(object s, RoutedEventArgs e)
     {
-        if (_busy) return; _busy = true; Render();
+        if (_busy) return;
+        if (!S.Turbo.Active && (S.Saver.Active || S.Saver.Pending)) { S.TurboLog = "Detén primero el Ahorro total: los dos modos cambian la prioridad de los mismos procesos."; Render(); return; }
+        _busy = true; Render();
         try
         {
             if (S.Turbo.Active) { await S.StopTurboAsync("Modo terminado."); return; }

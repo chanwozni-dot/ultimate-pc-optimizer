@@ -63,6 +63,7 @@ public sealed class PowerModule : IScanModule
             r.Add("power.scheme.guid", "Identificador", g.ToString(), "PowerGetActiveScheme");
             r.Add("power.schemes", "Planes disponibles", string.Join(", ", Native.Schemes().Select(Native.SchemeName)), "PowerEnumerate");
             r.Add("power.balanced.available", "Plan Equilibrado disponible", Native.Schemes().Contains(new("381b4222-f694-41f0-9685-ff5bb260df2e")), "PowerEnumerate");
+            r.Add("power.saver.available", "Plan Economizador disponible", Native.Schemes().Contains(new("a1841308-3541-4fab-bc81-f71556f20b4a")), "PowerEnumerate");
             var sub = new Guid("54533251-82be-4824-96c1-47b60b740d00");
             var max = Native.PowerAcValue(g, sub, new("bc5038f7-23e0-4960-96da-33abaf5935ec"));
             r.Add("power.cpu.min", "Estado mínimo de CPU (corriente)", Native.PowerAcValue(g, sub, new("893dee8e-2bef-41e0-89c6-b55d0929964c")), "PowerReadACValueIndex", "%");
