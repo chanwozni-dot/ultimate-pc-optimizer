@@ -16,6 +16,11 @@
         <TextBlock Text="{x:Bind Label}" TextWrapping="Wrap"/><TextBlock Grid.Column="1" Text="{x:Bind Value}" Style="{StaticResource Small}" VerticalAlignment="Center"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
       <TextBlock Style="{StaticResource Small}" Text="Engine.ini es el archivo de configuración del motor del juego que Fortnite lee de tu usuario. Los ajustes de Windows se guardan solo en tu usuario, solo para los ejecutables de Fortnite, y se deshacen al restaurar. La prioridad alta se pone al proceso del juego cada 5 segundos mientras el modo está activo."/>
     </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Tus FPS reales en Fortnite" Style="{StaticResource H2}"/>
+      <TextBlock x:Name="FpsSummary" Style="{StaticResource Small}"/>
+      <ItemsControl x:Name="FpsList"><ItemsControl.ItemTemplate><DataTemplate x:DataType="local:Row"><Grid Padding="0,4" ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <TextBlock Text="{x:Bind Label}" TextWrapping="Wrap"/><TextBlock Grid.Column="1" Text="{x:Bind Value}" Style="{StaticResource Small}" VerticalAlignment="Center" TextWrapping="Wrap"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+    </StackPanel></Border>
     <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Cómo se hace sin dañar el juego" Style="{StaticResource H2}"/>
       <TextBlock Style="{StaticResource Small}" Text="Solo se modifica el archivo de configuración que el propio Fortnite crea y lee en tu usuario (GameUserSettings.ini) y se añaden ajustes al Engine.ini de esa misma carpeta. No se tocan ejecutables, archivos de la instalación, anticheat ni archivos del sistema."/>
       <TextBlock Style="{StaticResource Small}" Text="Antes de escribir se guarda una copia exacta de los archivos originales. Fortnite debe estar cerrado: si está abierto, el modo se niega a aplicar porque el juego sobrescribe su configuración al cerrarse. Los cambios se ven la próxima vez que abras el juego."/>

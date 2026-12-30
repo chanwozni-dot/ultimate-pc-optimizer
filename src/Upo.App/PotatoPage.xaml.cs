@@ -12,6 +12,7 @@ public sealed partial class PotatoPage : Page
     private bool _busy, _loaded;
     private string? _install;
     private bool _detected;
+    private IReadOnlyList<FortniteMatch> _matches = [];
     public PotatoPage()
     {
         InitializeComponent();
@@ -22,8 +23,9 @@ public sealed partial class PotatoPage : Page
     private async Task DetectAsync()
     {
         try { _install = await Task.Run(FortnitePotato.FindInstall); } catch (Exception ex) { ErrorLog.Write("modo potato", ex); _install = null; }
+        try { _matches = await Task.Run(() => FortniteStats.History()); } catch (Exception ex) { ErrorLog.Write("modo potato", ex); _matches = []; }
         _detected = true;
-        if (_loaded) { Render(); RefreshChanges(); }
+        if (_loaded) { Render(); RefreshChanges(); RefreshFps(); }
     }
 
     private void Render()
@@ -53,6 +55,20 @@ public sealed partial class PotatoPage : Page
             .ToList();
         Extra.ItemsSource = extra;
         Summary.Text = $"Se ponen {FortnitePotato.Changes.Count} valores en la configuración del juego (la izquierda es tu valor actual y la derecha, el valor Potato). Además se añaden {FortnitePotato.EngineChanges.Count} ajustes al motor en Engine.ini y 4 ajustes de Windows y prioridad, solo para Fortnite. Todo se revierte con el botón de restaurar.";
+    }
+
+    /// <summary>FPS reales que Fortnite anota en su registro al terminar cada partida.</summary>
+    private void RefreshFps()
+    {
+        if (_matches.Count == 0)
+        {
+            FpsSummary.Text = "Todavía no hay partidas registradas por Fortnite en este equipo. Cuando termines una partida, aquí aparecerán sus FPS medios reales.";
+            FpsList.ItemsSource = null;
+            return;
+        }
+        var best = _matches.Max(m => m.AvgFps); var avg = _matches.Average(m => m.AvgFps);
+        FpsSummary.Text = $"Fortnite anota los FPS de cada partida en su registro. Estas son las últimas {_matches.Count}: mejor {best:0.0} FPS, media {avg:0.0} FPS. Compara partidas parecidas (misma zona y duración); una partida corta da un número distinto.";
+        FpsList.ItemsSource = _matches.Select(m => new Row($"{m.At.ToLocalTime():dd/MM HH:mm} · {m.AvgFps:0.0} FPS medios", $"{m.Frames:N0} fotogramas · {m.HitchesPerMinute:0.0} tirones por minuto · {m.File}")).ToList();
     }
 
     /// <summary>Valores actuales del archivo, por sección y clave, para mostrar antes → después.</summary>
