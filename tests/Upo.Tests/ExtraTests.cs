@@ -159,7 +159,7 @@ public sealed class RealChangesTests(Xunit.Abstractions.ITestOutputHelper log)
 public sealed class TurboTests : IDisposable
 {
     private readonly DirectoryInfo _dir = Directory.CreateTempSubdirectory("upo-turbo"); private readonly List<System.Diagnostics.Process> _own = [];
-    public void Dispose() { foreach (var p in _own) { if (!p.HasExited) p.Kill(); p.Dispose(); } Thread.Sleep(300); _dir.Delete(true); }
+    public void Dispose() { foreach (var p in _own) { if (!p.HasExited) p.Kill(); p.Dispose(); } Thread.Sleep(300); for (var i = 0; i < 20; i++) { try { _dir.Delete(true); return; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(300); } } }
     private string State => Path.Combine(_dir.FullName, "estado.json");
     /// <summary>Un proceso propio de la prueba, copiado a una carpeta que hace de instalación.</summary>
     private System.Diagnostics.Process Child(string folder)
