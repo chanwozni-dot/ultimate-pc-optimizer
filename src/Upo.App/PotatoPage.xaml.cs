@@ -51,7 +51,7 @@ public sealed partial class PotatoPage : Page
         Changes.ItemsSource = rows.Count > 0 ? rows : null;
         var extra = FortnitePotato.EngineChanges.Select(c => new Row(c.Name, $"Engine.ini: {c.Key}={c.Value}"))
             .Concat(FortnitePotato.WindowsTweakNames.Select(n => new Row(n, "Solo Fortnite · se deshace al restaurar")))
-            .Concat([new Row("Prioridad alta del juego mientras juegas", "Automático · se aplica al abrir Fortnite")])
+            .Append(new Row("Prioridad alta del juego mientras juegas", "Automático · se aplica al abrir Fortnite"))
             .ToList();
         Extra.ItemsSource = extra;
         Summary.Text = $"Se ponen {FortnitePotato.Changes.Count} valores en la configuración del juego (la izquierda es tu valor actual y la derecha, el valor Potato). Además se añaden {FortnitePotato.EngineChanges.Count} ajustes al motor en Engine.ini y 4 ajustes de Windows y prioridad, solo para Fortnite. Todo se revierte con el botón de restaurar.";
