@@ -5,6 +5,7 @@
     <Project Path="src/Upo.Core/Upo.Core.csproj" />
     <Project Path="src/Upo.Data/Upo.Data.csproj" />
     <Project Path="src/Upo.Diagnostics/Upo.Diagnostics.csproj" />
+    <Project Path="src/Upo.FrameGen/Upo.FrameGen.csproj" />
     <Project Path="src/Upo.Online/Upo.Online.csproj" />
     <Project Path="src/Upo.Optimization/Upo.Optimization.csproj" />
     <Project Path="src/Upo.Windows/Upo.Windows.csproj" />

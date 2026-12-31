@@ -3,6 +3,7 @@
     <NavigationView.MenuItems>
       <NavigationViewItem Content="Panel" Tag="Dashboard"><NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;"/></NavigationViewItem.Icon></NavigationViewItem>
       <NavigationViewItem Content="Máximo rendimiento" Tag="Turbo"><NavigationViewItem.Icon><FontIcon Glyph="&#xE945;"/></NavigationViewItem.Icon></NavigationViewItem>
+      <NavigationViewItem Content="Duplicar FPS" Tag="FrameBoost"><NavigationViewItem.Icon><FontIcon Glyph="&#xE768;"/></NavigationViewItem.Icon></NavigationViewItem>
       <NavigationViewItem Content="Ahorro total" Tag="Savings"><NavigationViewItem.Icon><FontIcon Glyph="&#xE83D;"/></NavigationViewItem.Icon></NavigationViewItem>
       <NavigationViewItem Content="Modo Potato" Tag="Potato"><NavigationViewItem.Icon><FontIcon Glyph="&#xE7FC;"/></NavigationViewItem.Icon></NavigationViewItem>
       <NavigationViewItem Content="CPU y GPU" Tag="Hardware"><NavigationViewItem.Icon><FontIcon Glyph="&#xE950;"/></NavigationViewItem.Icon></NavigationViewItem>

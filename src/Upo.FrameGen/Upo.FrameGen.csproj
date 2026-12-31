@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Upo.FrameGen</RootNamespace>
+    <AssemblyName>Upo.FrameGen</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Vortice envuelve Direct3D 11 y DXGI; Vortice.D3DCompiler compila los shaders HLSL al arrancar. -->
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.9.0" />
+  </ItemGroup>
+</Project>

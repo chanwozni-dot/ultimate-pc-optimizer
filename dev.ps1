@@ -17,6 +17,11 @@ switch ($Accion) {
     'run'     { & $dotnet run --project src\Upo.App }
     'audit'   { & $dotnet run --project src\Upo.Cli -- --deep --facts }
     'audit-full' { & $dotnet run --project src\Upo.Cli -- --specialized --facts }
-    'publish' { & $dotnet publish src\Upo.App -c Release -o artifacts\app -nologo -v q }
+    'publish' {
+        & $dotnet publish src\Upo.App -c Release -o artifacts\app -nologo -v q
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        # Duplicar FPS: el generador de fotogramas va como ejecutable aparte (autocontenido) en la misma carpeta del instalador.
+        & $dotnet publish src\Upo.FrameGen -c Release -r win-x64 --self-contained true -o artifacts\app -nologo -v q
+    }
 }
 exit $LASTEXITCODE

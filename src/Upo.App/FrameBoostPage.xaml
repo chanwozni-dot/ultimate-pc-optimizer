@@ -1,0 +1,22 @@
+<Page x:Class="Upo.App.FrameBoostPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer><StackPanel Padding="32,24" Spacing="16" MaxWidth="1000">
+    <Grid ColumnSpacing="24"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel Spacing="4"><TextBlock Text="Duplicar FPS" Style="{StaticResource H1}"/><TextBlock x:Name="Info" Style="{StaticResource Small}"/></StackPanel>
+      <Button x:Name="Toggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}" Click="OnToggle" MinWidth="200" MinHeight="48"/></Grid>
+    <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Juego" Style="{StaticResource H2}"/>
+      <StackPanel Orientation="Horizontal" Spacing="8"><ComboBox x:Name="TargetsBox" MinWidth="440" SelectionChanged="OnTargetChanged" AutomationProperties.Name="Ventana del juego"/><Button x:Name="Refresh" Content="Actualizar lista" Click="OnRefresh"/></StackPanel>
+      <TextBlock x:Name="TargetNote" Style="{StaticResource Small}"/>
+      <TextBlock x:Name="FullscreenNote" Style="{StaticResource Small}" Foreground="{StaticResource Warn}" Visibility="Collapsed"/></StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Estado" Style="{StaticResource H2}"/>
+      <TextBlock x:Name="Speed" FontSize="26" FontWeight="SemiBold" TextWrapping="Wrap"/>
+      <TextBlock x:Name="Detail" Style="{StaticResource Small}"/>
+      <TextBlock x:Name="Message" Style="{StaticResource Small}" AutomationProperties.LiveSetting="Polite"/></StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel Spacing="6"><TextBlock Text="Cómo funciona y qué esperar" Style="{StaticResource H2}"/>
+      <TextBlock Style="{StaticResource Small}" Text="• Junta dos fotogramas reales del juego y calcula uno intermedio: si el juego da 30 FPS, en pantalla se ven 60."/>
+      <TextBlock Style="{StaticResource Small}" Text="• La captura es externa (Windows Graphics Capture), igual que OBS o la barra de juegos de Windows. No se inyecta nada en el juego ni se toca su memoria, así que funciona con juegos protegidos por Easy Anti-Cheat."/>
+      <TextBlock Style="{StaticResource Small}" Text="• El juego tiene que estar en «Ventana sin bordes» o en ventana. En pantalla completa exclusiva Windows no deja superponer nada."/>
+      <TextBlock Style="{StaticResource Small}" Text="• Los fotogramas intermedios son estimados: pueden aparecer pequeños artefactos alrededor de objetos que se mueven rápido y notarse algo más suaves que los reales."/>
+      <TextBlock Style="{StaticResource Small}" Text="• Añade entre 16 y 33 ms de retraso (un refresco de pantalla) y algo de uso de GPU. Si el juego ya va a 60 FPS o más, no hace falta: se muestra tal cual."/>
+      <TextBlock Style="{StaticResource Small}" Text="• Ctrl + Alt + F12 lo detiene al instante. La superposición solo se muestra mientras el juego está en primer plano."/></StackPanel></Border>
+  </StackPanel></ScrollViewer>
+</Page>

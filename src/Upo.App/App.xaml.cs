@@ -29,7 +29,7 @@ public partial class App : Application
         try { db = new Database(Database.DefaultPath); } catch (Exception ex) { ErrorLog.Write("historial", ex); error = $"No se pudo abrir el historial ({Database.DefaultPath}): {ex.Message} Puedes analizar, pero no aplicar cambios."; }
         State = new AppState(db, error);
         Window = new MainWindow();
-        Window.Closed += (_, _) => { if (State.Turbo.Active) State.Turbo.Stop(); };
+        Window.Closed += (_, _) => { if (State.Turbo.Active) State.Turbo.Stop(); State.StopFrameBoost(); };
         Window.Activate();
         // Si la aplicación o el equipo se cerraron con el modo activo, se restaura ahora.
         if (State.Turbo.Pending) _ = State.StopTurboAsync("La última vez el modo quedó activo.");

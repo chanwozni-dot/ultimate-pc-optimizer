@@ -1,33 +1,20 @@
-Modo Potato extremo para Fortnite: 1280×720, resolución 3D al 33 %, mallas Low y tope de 60 FPS para equipos muy flojos.
+Duplicar FPS: un botón que convierte 30 FPS en 60.
 
-Nuevo en la versión 0.7.0:
-- Perfil «Potato extremo» en la página Modo Potato: una casilla cambia el botón a «APLICAR POTATO EXTREMO» y la lista de cambios muestra exactamente lo que se va a escribir. El modo Potato normal no cambia: sigue sin tocar la resolución de la pantalla, con la resolución 3D al 50 %, sin tope de FPS.
-- Pensado para equipos de gama muy baja que necesitan 60 FPS mínimos: baja la resolución de salida del juego a 1280×720, la resolución 3D al 33 %, las mallas al mínimo y pone el tope en 60 FPS como objetivo de la resolución dinámica.
-- La casilla se desactiva mientras el modo está aplicado; al restaurar se vuelve a la configuración original y después se puede aplicar el otro perfil. Si se cambia de perfil desde el código, primero se restaura el original para no dejar claves del perfil anterior.
+Nuevo en la versión 0.8.0:
+- Página nueva «Duplicar FPS»: eliges la ventana del juego, pulsas «DUPLICAR FPS» y la aplicación lanza Upo.FrameGen.exe, un proceso externo que captura esa ventana e interpola fotogramas. Si el juego da 30 FPS, en pantalla se ven 60. Con el botón otra vez (o Ctrl + Alt + F12) se detiene.
+- Funciona con cualquier ventana en «Ventana sin bordes» o en ventana: juegos, vídeos o emuladores. Fortnite aparece primero en la lista si está abierto y la página avisa si su configuración está en pantalla completa exclusiva (FullscreenMode=0), donde la superposición no se puede mostrar; hay que cambiarlo a «Ventana sin bordes» en Ajustes del juego o aplicar el Modo Potato extremo, que ya lo deja así.
+- Cómo duplica: Windows Graphics Capture copia cada fotograma real de la ventana (el mismo mecanismo externo de OBS o de la barra de juegos; no inyecta código, no abre el proceso del juego ni toca su memoria, así que es compatible con Easy Anti-Cheat). En Direct3D 11 se estima el movimiento entre dos fotogramas consecutivos por bloques (búsqueda gruesa a 1/4 de resolución, refinado a resolución completa y suavizado), y entre ambos se dibuja un intermedio en el instante t compensando ese movimiento. La ventana superpuesta muestra la secuencia A, intermedio, B, intermedio, C… sincronizada al refresco de la pantalla, y repite el último fotograma si el juego se retrasa.
+- La ventana superpuesta es transparente a los clics y al foco (el ratón y el teclado siguen yendo al juego), no aparece en la barra de tareas, se coloca sobre el área visible del juego y se oculta en cuanto el juego deja de estar en primer plano; la captura sigue viva y se reanuda al volver. Si se cierra el juego, se cierra la aplicación o se pulsa Ctrl + Alt + F12, el proceso se detiene solo.
+- La página muestra en vivo los FPS reales del juego, los FPS que se están mostrando en pantalla, la resolución capturada y cuántos fotogramas interpuestos lleva la sesión.
 
-Qué añade el perfil extremo sobre el modo Potato normal (53 valores en GameUserSettings.ini y 57 ajustes en Engine.ini, frente a 33 y 13):
+Qué esperar y límites:
+- Solo inserta fotogramas cuando el juego va más lento que la pantalla (por ejemplo 30 FPS en 60 Hz: un intermedio por par). Si el juego ya va a 60 FPS o más, los fotogramas se muestran tal cual, sin interpolar.
+- Los intermedios son estimaciones: alrededor de objetos que se mueven mucho o aparecen de golpe puede haber pequeños artefactos, y el movimiento se nota algo más suave que un fotograma real. En pantalla completa exclusiva no se ve la superposición; si el juego deja de estar en primer plano (alt-tab), se oculta hasta volver.
+- Suma entre 16 y 33 ms de retraso (un refresco de pantalla) y algo de uso de GPU y de vídeo. No aumenta los FPS que el juego calcula por segundo: solo lo que se ve en pantalla.
+- En Windows 10 la barra de captura amarilla puede quedar alrededor de la ventana capturada; en Windows 11 no se muestra si el sistema lo permite.
 
-GameUserSettings.ini:
-- Resolución de salida 1280×720 con las ocho claves que guarda el juego: ResolutionSizeX/Y, LastUserConfirmedResolutionSizeX/Y, DesiredScreenWidth/Height y LastUserConfirmedDesiredScreenWidth/Height. Solo afecta al juego; la resolución de Windows no se toca.
-- Pantalla completa exclusiva: FullscreenMode=0, LastConfirmedFullscreenMode=0, PreferredFullscreenMode=0.
-- Resolución 3D al 33 %: sg.ResolutionQuality=33, PotentiallyUpscaledResolutionQuality=33 y NeverUpscaledResolutionQuality=33.
-- Tope de 60 FPS (FrameRateLimit=60) para que la resolución dinámica tenga objetivo; los menús siguen limitados a 60.
-- Mallas Low de Performance Mode en su propia sección: [PerformanceMode] MeshQuality=0.
-- Claves nuevas del juego: bSmoothFrameRate=False, bDisableMouseAcceleration=True, bUseGPUCrashDebugging=False, bUseHDRDisplayOutput=False, CosmeticStreamingEnabled=CodeSet_Disabled, DisplayGamma=2.2 y latencia baja bLatencyTweak1=True con LatencyTweak2=2 (NVIDIA Reflex On + Boost).
-- Todo lo demás del modo Potato normal: sin sombras, reflejos, iluminación global, efectos, vegetación, texturas altas ni antialiasing; VSync fuera; resolución dinámica activada; ahorro de energía con el foco perdido; sin descargar mips de alta resolución.
-
-Engine.ini ([SystemSettings], 44 claves extra):
-- Pasto y follaje: grass.DensityScale=0, grass.Enable=0, grass.MaxInstancesPerComponent=0, grass.MaxAsyncTasks=0, grass.DiscardDataOnLoad=true, grass.CullDistanceScale=0.25, foliage.DensityScale=0, foliage.CullDistanceScale=0.25, foliage.DitheredLOD=0, foliage.CullAll=1.
-- Distancia y nivel de detalle: r.ViewDistanceScale=0.5, r.StaticMeshLODDistanceScale=2, r.SkeletalMeshLODBias=2, r.DetailMode=0, r.MaterialQualityLevel=0.
-- Sombras, oclusión y luz: r.ShadowQuality=0, r.Shadow.MaxResolution=1, r.Shadow.DistanceScale=0.01, r.Shadow.PerObject=0, r.Shadow.CSM.MaxCascades=1, r.DistanceFieldShadowing=0, r.DistanceFieldAO=0, r.ContactShadows=0, r.AmbientOcclusionLevels=0, r.LightFunctionQuality=0, r.HZBOcclusion=0, r.Fog=0, r.VolumetricCloud=0.
-- Postproceso y partículas: r.EyeAdaptationQuality=0, r.Tonemapper.Quality=0, r.Tonemapper.GrainQuantization=0, r.RefractionQuality=0, r.MaxAnisotropy=0, r.EmitterSpawnRateScale=0, FX.MaxCPUParticlesPerEmitter=0, r.RenderTargetPoolMin=400.
-- Texturas y streaming: r.Streaming.MipBias=2, r.Streaming.PoolSize=512.
-- Por si se juega en DirectX 12: r.SSGI.Enable=0, r.Nanite=0, r.Nanite.ProjectEnabled=0, r.RayTracing=0, r.Lumen.DiffuseIndirect.Allow=0, r.Lumen.Reflections.Allow=0.
-
-Cómo funciona y qué esperar:
-- El botón aplica todas las capas juntas y Restaurar devuelve los archivos originales, quita el Engine.ini si lo creó el modo, deshace los ajustes de Windows y devuelve el juego a prioridad normal. Fortnite debe estar cerrado para aplicar o restaurar. No se tocan ejecutables, archivos de la instalación, anticheat ni archivos del sistema.
-- Para que el modo se note, Fortnite debe estar en Rendering Mode = Performance; la aplicación no cambia el Rendering Mode por ti. [PerformanceMode] MeshQuality=0 es la opción «Mallas: Low» de ese modo.
-- Lo de Engine.ini, y las claves de latencia o de cosméticos, es mejor esfuerzo: Fortnite aplica su propia escalabilidad al arrancar y su build retail ignora muchas claves escritas por el usuario. Si una versión del juego ignora una clave, no rompe nada; la forma de saberlo es jugar una partida y comparar los FPS medios y los tirones por minuto en la tarjeta «Tus FPS reales en Fortnite».
-- En un equipo potente el perfil extremo se nota al revés: baja la resolución y limita a 60 FPS a propósito. Úsalo solo si el equipo no llega a 60 FPS con el modo Potato normal.
-- Las pruebas automáticas cubren aplicar, cambiar de perfil, copiar y restaurar (53 valores del juego, 57 de Engine.ini, sección [PerformanceMode] incluida); no miden FPS reales en un equipo de gama baja. Como en el modo normal, ningún ajuste garantiza 60 FPS: si con todo al mínimo no llega, el límite es la CPU, la RAM o el disco.
+Pruebas y verificación:
+- Pruebas automáticas: opciones de línea de comandos, máquina de estados del emparejado (30→60 con intermedios en orden, tres intermedios a cuartos, repetición y saltos), fórmula de intermedios según refresco y captura, y tres pruebas de GPU sobre el rasterizador de software WARP: fotograma estático idéntico en el punto medio, cuadrado en movimiento interpolado en su centro exacto (±1 px) y copia/escalado con cambio de tamaño.
+- Prueba real en el equipo de desarrollo: ventana de prueba de 578×439 en primer plano, 40 FPS de origen → 60 FPS en pantalla, más de 100 fotogramas interpuestos en 5 segundos, con el ejecutable publicado.
+- No se ha probado en Fortnite ni en una GPU AMD/NVIDIA reales: la captura, la superposición sobre un juego en DirectX 12 y el rendimiento en partida no están medidos. Falta confirmar en la Radeon RX 6700 del equipo que a 1080p se mantienen los 60 Hz con el interpolador a plena carga.
 - El instalador no tiene firma digital, así que SmartScreen puede mostrar un aviso.

@@ -76,6 +76,25 @@ public sealed class AppState
         _savingsTimer?.Stop(); _savingsTimer = null; if (!Saver.Active && !Saver.Pending) return;
         var p = await Task.Run(Saver.Stop); SavingsLog = message + (p.Count == 0 ? " Prioridades de los programas restauradas." : " Quedó algo sin restaurar: " + string.Join(" ", p)); Changed?.Invoke();
     }
+    /// <summary>Duplicar FPS: proceso externo Upo.FrameGen.exe que captura la ventana del juego e interpola fotogramas.</summary>
+    public FrameBoost Boost { get; } = new();
+    private Microsoft.UI.Xaml.DispatcherTimer? _boostTimer;
+    public bool StartFrameBoost(long hwnd, string windowName, int maxInterp = 0)
+    {
+        if (Boost.Running) return true;
+        try { Boost.Start(hwnd, windowName, maxInterp); }
+        catch (Exception ex) { ErrorLog.Write("duplicar fps", ex); Boost.Fail("No se pudo iniciar el generador de fotogramas: " + ex.Message); Changed?.Invoke(); return false; }
+        _boostTimer?.Stop();
+        _boostTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+        _boostTimer.Tick += (_, _) => { Boost.Refresh(); if (!Boost.Running) { _boostTimer?.Stop(); _boostTimer = null; } Changed?.Invoke(); };
+        _boostTimer.Start(); Changed?.Invoke();
+        return true;
+    }
+    public void StopFrameBoost()
+    {
+        _boostTimer?.Stop(); _boostTimer = null;
+        Boost.Stop(); Changed?.Invoke();
+    }
     public event Action? Changed;
 
     public AppState(Database? db, string? error) { Db = db; DbError = error; Engine = db is null ? null : new(Handlers, db, Native.IsElevated); if (Potato.Applied) StartPotatoWatch(); }

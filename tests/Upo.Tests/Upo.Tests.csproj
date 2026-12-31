@@ -8,6 +8,7 @@
     <ProjectReference Include="..\..\src\Upo.Optimization\Upo.Optimization.csproj" />
     <ProjectReference Include="..\..\src\Upo.Online\Upo.Online.csproj" />
     <ProjectReference Include="..\..\src\Upo.Data\Upo.Data.csproj" />
+    <ProjectReference Include="..\..\src\Upo.FrameGen\Upo.FrameGen.csproj" />
   </ItemGroup>
   <ItemGroup><Using Include="Xunit" /></ItemGroup>
 </Project>
