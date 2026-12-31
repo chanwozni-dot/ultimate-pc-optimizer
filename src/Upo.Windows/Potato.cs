@@ -15,8 +15,8 @@ public sealed record PotatoApplyResult(string ConfigPath, string InstallPath, in
 /// <summary>Un valor del registro que se cambió y su valor anterior (null si no existía).</summary>
 public sealed record RegistryBackup(string Key, string Name, string? OldValue);
 
-/// <summary>Lo necesario para restaurar: fecha, archivo de configuración y copia exacta original.</summary>
-public sealed record PotatoState(DateTimeOffset At, string Game, string ConfigPath, string BackupPath, bool EngineApplied = false, bool EngineExisted = false, bool WinApplied = false);
+/// <summary>Lo necesario para restaurar: fecha, archivo de configuración y copia exacta original. Extreme indica si se aplicó el perfil Potato extremo.</summary>
+public sealed record PotatoState(DateTimeOffset At, string Game, string ConfigPath, string BackupPath, bool EngineApplied = false, bool EngineExisted = false, bool WinApplied = false, bool Extreme = false);
 
 /// <summary>
 /// Modo Potato para Fortnite: busca el juego, deja todos los ajustes gráficos en el mínimo y suma capas seguras de FPS.
@@ -26,7 +26,7 @@ public sealed record PotatoState(DateTimeOffset At, string Game, string ConfigPa
 public sealed class FortnitePotato(string configPath, string statePath, string backupPath, string? enginePath = null, string? engineBackupPath = null, string? winStatePath = null, bool system = true, bool checkGame = true)
 {
     public const string GameName = "FortNite";
-    private const string GameSection = "[/Script/FortniteGame.FortGameUserSettings]", ScaleSection = "[ScalabilityGroups]", EngineSection = "[SystemSettings]";
+    private const string GameSection = "[/Script/FortniteGame.FortGameUserSettings]", ScaleSection = "[ScalabilityGroups]", EngineSection = "[SystemSettings]", PerformanceSection = "[PerformanceMode]";
     private const string CatalogId = "4fe75bbc5a674f4f9b356b5c90567da5";
 
     private static string DataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltimatePcOptimizer");
@@ -97,6 +97,97 @@ public sealed class FortnitePotato(string configPath, string statePath, string b
         new(EngineSection, "r.OneFrameThreadLag", "0", "Un fotograma menos de espera entre CPU y GPU"),
         new(EngineSection, "r.Streaming.LimitPoolSizeToVRAM", "1", "Memoria de texturas limitada a la VRAM"),
     ];
+
+    /// <summary>Ajustes de motor que solo añade el perfil Potato extremo: follaje, LOD, sombras, niebla, streaming y DX12 apagado.</summary>
+    private static readonly PotatoChange[] ExtremeEngineExtra =
+    [
+        new(EngineSection, "grass.DensityScale", "0", "Pasto a densidad cero"),
+        new(EngineSection, "grass.Enable", "0", "Pasto desactivado"),
+        new(EngineSection, "grass.MaxInstancesPerComponent", "0", "Sin instancias de pasto"),
+        new(EngineSection, "grass.MaxAsyncTasks", "0", "Sin tareas de pasto en segundo plano"),
+        new(EngineSection, "grass.DiscardDataOnLoad", "true", "Descartar los datos de pasto al cargar"),
+        new(EngineSection, "grass.CullDistanceScale", "0.25", "Pasto descartado más cerca"),
+        new(EngineSection, "foliage.DensityScale", "0", "Follaje a densidad cero"),
+        new(EngineSection, "foliage.CullDistanceScale", "0.25", "Follaje descartado más cerca"),
+        new(EngineSection, "foliage.DitheredLOD", "0", "LOD de follaje sin transición"),
+        new(EngineSection, "foliage.CullAll", "1", "Follaje descartado a lo agresivo"),
+        new(EngineSection, "r.ViewDistanceScale", "0.5", "Distancia de dibujado extra corta"),
+        new(EngineSection, "r.StaticMeshLODDistanceScale", "2", "LOD estático antes"),
+        new(EngineSection, "r.SkeletalMeshLODBias", "2", "LOD de personajes más bajo"),
+        new(EngineSection, "r.DetailMode", "0", "Detalle al mínimo"),
+        new(EngineSection, "r.MaterialQualityLevel", "0", "Materiales de baja calidad"),
+        new(EngineSection, "r.ShadowQuality", "0", "Sombras desactivadas"),
+        new(EngineSection, "r.Shadow.MaxResolution", "1", "Resolución de sombra mínima"),
+        new(EngineSection, "r.Shadow.DistanceScale", "0.01", "Distancia de sombra mínima"),
+        new(EngineSection, "r.Shadow.PerObject", "0", "Sombras por objeto desactivadas"),
+        new(EngineSection, "r.Shadow.CSM.MaxCascades", "1", "Una sola cascada de sombras"),
+        new(EngineSection, "r.DistanceFieldShadowing", "0", "Sombras de campo de distancia desactivadas"),
+        new(EngineSection, "r.DistanceFieldAO", "0", "Oclusión ambiental de campo de distancia desactivada"),
+        new(EngineSection, "r.ContactShadows", "0", "Sombras de contacto desactivadas"),
+        new(EngineSection, "r.AmbientOcclusionLevels", "0", "Oclusión ambiental desactivada"),
+        new(EngineSection, "r.LightFunctionQuality", "0", "Funciones de luz al mínimo"),
+        new(EngineSection, "r.Fog", "0", "Niebla desactivada"),
+        new(EngineSection, "r.VolumetricCloud", "0", "Nubes volumétricas desactivadas"),
+        new(EngineSection, "r.HZBOcclusion", "0", "Oclusión HZB desactivada"),
+        new(EngineSection, "r.EyeAdaptationQuality", "0", "Adaptación del ojo al mínimo"),
+        new(EngineSection, "r.Tonemapper.Quality", "0", "Tonemapper al mínimo"),
+        new(EngineSection, "r.Tonemapper.GrainQuantization", "0", "Grano del tonemapper desactivado"),
+        new(EngineSection, "r.RefractionQuality", "0", "Refracción desactivada"),
+        new(EngineSection, "r.MaxAnisotropy", "0", "Filtrado anisotrópico desactivado"),
+        new(EngineSection, "r.EmitterSpawnRateScale", "0", "Emisores de partículas al mínimo"),
+        new(EngineSection, "FX.MaxCPUParticlesPerEmitter", "0", "Partículas de CPU al mínimo"),
+        new(EngineSection, "r.RenderTargetPoolMin", "400", "Pool de render targets al mínimo"),
+        new(EngineSection, "r.Streaming.MipBias", "2", "Mips de textura más bajos"),
+        new(EngineSection, "r.Streaming.PoolSize", "512", "Pool de streaming de texturas mínimo"),
+        new(EngineSection, "r.SSGI.Enable", "0", "SSGI desactivado"),
+        new(EngineSection, "r.Nanite", "0", "Nanite desactivado (DX12)"),
+        new(EngineSection, "r.Nanite.ProjectEnabled", "0", "Proyecto sin Nanite (DX12)"),
+        new(EngineSection, "r.RayTracing", "0", "Ray tracing desactivado (DX12)"),
+        new(EngineSection, "r.Lumen.DiffuseIndirect.Allow", "0", "Lumen indirecto desactivado (DX12)"),
+        new(EngineSection, "r.Lumen.Reflections.Allow", "0", "Lumen de reflejos desactivado (DX12)"),
+    ];
+
+    /// <summary>Todo lo que escribe el perfil Potato extremo en Engine.ini: lo de EngineChanges más ExtremeEngineExtra.</summary>
+    public static readonly IReadOnlyList<PotatoChange> ExtremeEngineChanges = [.. EngineChanges, .. ExtremeEngineExtra];
+
+    /// <summary>Perfil Potato extremo: el modo Potato normal más salida 1280x720, resolución 3D al 33 %, tope de 60 FPS, mallas Low y recortes extra. Pensado para equipos muy flojos que necesitan 60 FPS mínimos.</summary>
+    public static readonly IReadOnlyList<PotatoChange> ExtremeChanges = BuildExtremeChanges();
+
+    private static IReadOnlyList<PotatoChange> BuildExtremeChanges()
+    {
+        var list = Changes.Select(c => c.Key switch
+        {
+            "FrameRateLimit" => c with { Value = "60.000000", Name = "Tope de 60 FPS (objetivo de la resolución dinámica)" },
+            "PotentiallyUpscaledResolutionQuality" => c with { Value = "33.000000", Name = "Resolución 3D al 33 % cuando el juego escala la imagen" },
+            "NeverUpscaledResolutionQuality" => c with { Value = "33.000000", Name = "Resolución 3D al 33 % cuando el juego no escala la imagen" },
+            "sg.ResolutionQuality" => c with { Value = "33", Name = "Resolución 3D al 33 %" },
+            _ => c,
+        }).ToList();
+        list.AddRange(
+        [
+            new(GameSection, "ResolutionSizeX", "1280", "Resolución de salida: 1280 de ancho (720p)"),
+            new(GameSection, "ResolutionSizeY", "720", "Resolución de salida: 720 de alto (720p)"),
+            new(GameSection, "LastUserConfirmedResolutionSizeX", "1280", "Resolución confirmada: 1280 de ancho"),
+            new(GameSection, "LastUserConfirmedResolutionSizeY", "720", "Resolución confirmada: 720 de alto"),
+            new(GameSection, "DesiredScreenWidth", "1280", "Resolución deseada: 1280 de ancho"),
+            new(GameSection, "DesiredScreenHeight", "720", "Resolución deseada: 720 de alto"),
+            new(GameSection, "LastUserConfirmedDesiredScreenWidth", "1280", "Resolución deseada confirmada: 1280 de ancho"),
+            new(GameSection, "LastUserConfirmedDesiredScreenHeight", "720", "Resolución deseada confirmada: 720 de alto"),
+            new(GameSection, "FullscreenMode", "0", "Pantalla completa exclusiva"),
+            new(GameSection, "LastConfirmedFullscreenMode", "0", "Pantalla completa exclusiva confirmada"),
+            new(GameSection, "PreferredFullscreenMode", "0", "Pantalla completa exclusiva preferida"),
+            new(GameSection, "bSmoothFrameRate", "False", "Quitar el suavizado de fotogramas"),
+            new(GameSection, "bDisableMouseAcceleration", "True", "Quitar la aceleración del ratón"),
+            new(GameSection, "bUseGPUCrashDebugging", "False", "Diagnóstico de errores de GPU desactivado"),
+            new(GameSection, "bUseHDRDisplayOutput", "False", "Salida HDR desactivada"),
+            new(GameSection, "CosmeticStreamingEnabled", "CodeSet_Disabled", "No transmitir cosméticos en segundo plano"),
+            new(GameSection, "DisplayGamma", "2.200000", "Gamma estándar"),
+            new(GameSection, "bLatencyTweak1", "True", "Latencia baja (NVIDIA Reflex) activada"),
+            new(GameSection, "LatencyTweak2", "2", "NVIDIA Reflex en modo On + Boost"),
+            new(PerformanceSection, "MeshQuality", "0", "Mallas al mínimo en Performance Mode"),
+        ]);
+        return list;
+    }
 
     /// <summary>Nombres legibles de los ajustes de Windows que se aplican solo a los ejecutables de Fortnite.</summary>
     public static readonly IReadOnlyList<string> WindowsTweakNames =
@@ -364,10 +455,16 @@ public sealed class FortnitePotato(string configPath, string statePath, string b
     }
 
     /// <summary>Devuelve el texto con todos los valores de Changes puestos. Conserva el resto del archivo tal cual, con sus secciones y sus saltos de línea.</summary>
-    public static (string Text, int Changed, int AlreadyOk) Rewrite(string text) => RewriteWith(text, Changes);
+    public static (string Text, int Changed, int AlreadyOk) Rewrite(string text) => Rewrite(text, false);
+
+    /// <summary>Lo mismo con el perfil elegido: Potato normal (false) o Potato extremo (true).</summary>
+    public static (string Text, int Changed, int AlreadyOk) Rewrite(string text, bool extreme) => RewriteWith(text, extreme ? ExtremeChanges : Changes);
 
     /// <summary>Lo mismo para Engine.ini: pone los valores de EngineChanges en [SystemSettings] y conserva lo demás.</summary>
-    public static (string Text, int Changed, int AlreadyOk) RewriteEngine(string text) => RewriteWith(text, EngineChanges);
+    public static (string Text, int Changed, int AlreadyOk) RewriteEngine(string text) => RewriteEngine(text, false);
+
+    /// <summary>Lo mismo para Engine.ini con el perfil elegido: Potato normal (false) o Potato extremo (true).</summary>
+    public static (string Text, int Changed, int AlreadyOk) RewriteEngine(string text, bool extreme) => RewriteWith(text, extreme ? ExtremeEngineChanges : EngineChanges);
 
     private static void WriteAtomic(string path, string text)
     {
@@ -378,14 +475,22 @@ public sealed class FortnitePotato(string configPath, string statePath, string b
         File.Move(tmp, path, true);
     }
 
-    public PotatoApplyResult Apply()
+    /// <summary>Aplica el modo Potato o, con extreme=true, el perfil Potato extremo (720p, resolución 3D al 33 %, tope de 60 FPS y mallas Low). Si había el otro perfil aplicado, primero restaura la configuración original.</summary>
+    public PotatoApplyResult Apply(bool extreme = false)
     {
         if (checkGame && IsRunning()) throw new InvalidOperationException("Fortnite está abierto. Ciérralo antes de aplicar el modo Potato: si sigue abierto, al cerrarse sobrescribe la configuración.");
         if (!File.Exists(configPath)) throw new FileNotFoundException("No existe la configuración de Fortnite. Abre el juego una vez, ciérralo y vuelve a probar.", configPath);
         var install = FindInstall() ?? "";
-        var old = ReadState();
-        var (text, changed, already) = Rewrite(File.ReadAllText(configPath));
         var notes = new List<string>();
+        var old = ReadState();
+        if (old is not null && old.Extreme != extreme && File.Exists(backupPath))
+        {
+            // Cambio de perfil: se parte de la configuración original para no dejar claves del perfil anterior.
+            Restore();
+            notes.Add("Perfil anterior restaurado antes de aplicar el nuevo.");
+            old = null;
+        }
+        var (text, changed, already) = Rewrite(File.ReadAllText(configPath), extreme);
         if (!File.Exists(backupPath))
         {
             Directory.CreateDirectory(Path.GetDirectoryName(backupPath)!);
@@ -410,7 +515,7 @@ public sealed class FortnitePotato(string configPath, string statePath, string b
             if (engineExisted && !File.Exists(EngineBackup)) File.Copy(Engine, EngineBackup, false);
             else if (!engineExisted && File.Exists(EngineBackup)) File.Delete(EngineBackup);
         }
-        var (engineText, engineChanged, engineAlready) = RewriteEngine(File.Exists(Engine) ? File.ReadAllText(Engine) : "");
+        var (engineText, engineChanged, engineAlready) = RewriteEngine(File.Exists(Engine) ? File.ReadAllText(Engine) : "", extreme);
         if (engineChanged > 0) WriteAtomicOrCreate(Engine, engineText);
         engineApplied = true;
         notes.Add($"Motor (Engine.ini): {engineChanged} ajustes extra añadidos y {engineAlready} ya estaban.");
@@ -432,7 +537,7 @@ public sealed class FortnitePotato(string configPath, string statePath, string b
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(statePath)!);
-        File.WriteAllText(statePath, JsonSerializer.Serialize(new PotatoState(DateTimeOffset.Now, GameName, configPath, backupPath, engineApplied, engineExisted, winApplied)));
+        File.WriteAllText(statePath, JsonSerializer.Serialize(new PotatoState(DateTimeOffset.Now, GameName, configPath, backupPath, engineApplied, engineExisted, winApplied, extreme)));
         return new(configPath, install, changed, already, backupPath, notes);
     }
 

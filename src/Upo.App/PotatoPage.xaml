@@ -3,6 +3,7 @@
     <Grid ColumnSpacing="24"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel Spacing="4"><TextBlock Text="Modo Potato" Style="{StaticResource H1}"/><TextBlock x:Name="Info" Style="{StaticResource Small}"/></StackPanel>
       <Button x:Name="Toggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}" Click="OnToggle" MinWidth="240" MinHeight="44"/></Grid>
+    <CheckBox x:Name="ExtremeCheck" Checked="OnExtremeChanged" Unchecked="OnExtremeChanged" Content="Potato extremo: salida 1280×720, resolución 3D al 33 %, tope de 60 FPS y mallas Low (para equipos muy flojos que necesitan 60 FPS mínimos)"/>
     <TextBlock x:Name="Result" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
     <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Fortnite en este equipo" Style="{StaticResource H2}"/>
       <TextBlock x:Name="Install" Style="{StaticResource Small}"/><TextBlock x:Name="Config" Style="{StaticResource Small}"/><TextBlock x:Name="Status" Style="{StaticResource Small}"/>
@@ -25,7 +26,7 @@
       <TextBlock Style="{StaticResource Small}" Text="Solo se modifica el archivo de configuración que el propio Fortnite crea y lee en tu usuario (GameUserSettings.ini) y se añaden ajustes al Engine.ini de esa misma carpeta. No se tocan ejecutables, archivos de la instalación, anticheat ni archivos del sistema."/>
       <TextBlock Style="{StaticResource Small}" Text="Antes de escribir se guarda una copia exacta de los archivos originales. Fortnite debe estar cerrado: si está abierto, el modo se niega a aplicar porque el juego sobrescribe su configuración al cerrarse. Los cambios se ven la próxima vez que abras el juego."/>
       <TextBlock Style="{StaticResource Small}" Text="Restaurar devuelve tus archivos originales tal como estaban antes de aplicar el modo, quita el Engine.ini si lo creó el modo, deshace los ajustes de Windows y devuelve el juego a prioridad normal. Si cambiaste ajustes dentro del juego después de aplicarlo, esos cambios también se pierden."/>
-      <TextBlock Style="{StaticResource Small}" Text="La resolución de la pantalla no se toca: lo que baja es la resolución 3D interna al 50 %, las texturas, sombras, efectos y todo lo demás. El juego queda sin tope de FPS; los menús siguen limitados a 60."/>
+      <TextBlock Style="{StaticResource Small}" Text="El Modo Potato normal no toca la resolución de la pantalla: baja la resolución 3D interna al 50 %, las texturas, sombras, efectos y todo lo demás, y deja el juego sin tope de FPS. El perfil Potato extremo, pensado para equipos muy flojos, además pone la salida en 1280×720 (solo en la configuración del juego, no en Windows), la resolución 3D al 33 %, las mallas en Low y un tope de 60 FPS como objetivo de la resolución dinámica; los menús siguen limitados a 60."/>
       <TextBlock Style="{StaticResource Small}" Text="Ningún programa puede garantizar que los FPS se dupliquen o tripliquen: depende de tu equipo y de lo que ya esté optimizado. Estas son las medidas seguras que existen; la mayor parte de la ganancia viene de los gráficos al mínimo que ya se aplican. Si tu monitor es de 60 Hz, verás como máximo 60 imágenes por segundo, aunque el contador marque más."/>
     </StackPanel></Border>
   </StackPanel></ScrollViewer>

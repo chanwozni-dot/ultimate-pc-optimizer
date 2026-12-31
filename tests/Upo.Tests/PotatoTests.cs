@@ -114,5 +114,76 @@ public sealed class PotatoTests : IDisposable
         Assert.Equal(FortnitePotato.EngineChanges.Count, FortnitePotato.EngineChanges.Select(c => (c.Section, c.Key)).Distinct().Count());
         Assert.All(FortnitePotato.EngineChanges, c => { Assert.Equal("[SystemSettings]", c.Section); Assert.NotEmpty(c.Name); Assert.DoesNotContain(" ", c.Key); });
         Assert.DoesNotContain(FortnitePotato.EngineChanges, c => c.Key.Contains("MaxFPS", StringComparison.OrdinalIgnoreCase));
+        // El perfil extremo cumple las mismas reglas y añade la sección de Performance Mode.
+        Assert.Equal(FortnitePotato.ExtremeChanges.Count, FortnitePotato.ExtremeChanges.Select(c => (c.Section, c.Key)).Distinct().Count());
+        Assert.All(FortnitePotato.ExtremeChanges, c => { Assert.True(c.Section is Game or Scale or "[PerformanceMode]"); Assert.NotEmpty(c.Name); Assert.DoesNotContain(" ", c.Key); });
+        Assert.Equal(FortnitePotato.ExtremeEngineChanges.Count, FortnitePotato.ExtremeEngineChanges.Select(c => (c.Section, c.Key)).Distinct().Count());
+        Assert.All(FortnitePotato.ExtremeEngineChanges, c => { Assert.Equal("[SystemSettings]", c.Section); Assert.NotEmpty(c.Name); Assert.DoesNotContain(" ", c.Key); });
+        Assert.DoesNotContain(FortnitePotato.ExtremeEngineChanges, c => c.Key.Contains("MaxFPS", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact] public void Perfil_extremo_baja_a_720p_resolucion_3D_al_33_mallas_Low_y_tope_de_60()
+    {
+        var (text, changed, _) = FortnitePotato.Rewrite(Sample, extreme: true);
+        Assert.True(changed > FortnitePotato.Changes.Count);
+        // Salida 1280x720 con las claves confirmadas y de resolución deseada, en pantalla completa exclusiva.
+        Assert.Contains("ResolutionSizeX=1280\r\n", text); Assert.Contains("ResolutionSizeY=720\r\n", text);
+        Assert.Contains("LastUserConfirmedResolutionSizeX=1280\r\n", text); Assert.Contains("LastUserConfirmedResolutionSizeY=720\r\n", text);
+        Assert.Contains("DesiredScreenWidth=1280\r\n", text); Assert.Contains("DesiredScreenHeight=720\r\n", text);
+        Assert.Contains("LastUserConfirmedDesiredScreenWidth=1280\r\n", text); Assert.Contains("LastUserConfirmedDesiredScreenHeight=720\r\n", text);
+        Assert.Contains("FullscreenMode=0\r\n", text); Assert.Contains("LastConfirmedFullscreenMode=0\r\n", text); Assert.Contains("PreferredFullscreenMode=0\r\n", text);
+        // Resolución 3D al 33 % y tope de 60 FPS como objetivo de la resolución dinámica.
+        Assert.Contains("PotentiallyUpscaledResolutionQuality=33.000000\r\n", text); Assert.Contains("NeverUpscaledResolutionQuality=33.000000\r\n", text);
+        Assert.Contains("sg.ResolutionQuality=33\r\n", text); Assert.Contains("FrameRateLimit=60.000000\r\n", text);
+        // Mallas Low en su propia sección, añadida al final sin mezclarse con las demás.
+        Assert.EndsWith("[PerformanceMode]\r\nMeshQuality=0", text);
+        var chat = text[text.IndexOf("[ChatSettings]", StringComparison.Ordinal)..text.IndexOf("[PerformanceMode]", StringComparison.Ordinal)];
+        Assert.DoesNotContain("MeshQuality", chat);
+        // Las claves nuevas del juego quedan dentro de la sección del juego.
+        var game = text[..text.IndexOf(Scale, StringComparison.Ordinal)];
+        Assert.Contains("CosmeticStreamingEnabled=CodeSet_Disabled\r\n", game); Assert.Contains("bSmoothFrameRate=False\r\n", game);
+        Assert.Contains("bLatencyTweak1=True\r\n", game); Assert.Contains("LatencyTweak2=2\r\n", game);
+        // Idempotente.
+        var (again, changed2, already2) = FortnitePotato.Rewrite(text, extreme: true);
+        Assert.Equal(0, changed2); Assert.Equal(FortnitePotato.ExtremeChanges.Count, already2); Assert.Equal(text, again);
+    }
+
+    [Fact] public void Perfil_extremo_suma_follaje_LOD_y_sombras_al_motor()
+    {
+        var text = FortnitePotato.RewriteEngine("", extreme: true).Text;
+        Assert.Contains("grass.DensityScale=0\n", text); Assert.Contains("grass.Enable=0\n", text);
+        Assert.Contains("foliage.DensityScale=0\n", text); Assert.Contains("foliage.CullAll=1\n", text);
+        Assert.Contains("r.ViewDistanceScale=0.5\n", text); Assert.Contains("r.DetailMode=0\n", text);
+        Assert.Contains("r.Streaming.MipBias=2\n", text); Assert.Contains("r.RayTracing=0\n", text);
+        // Incluye todo lo del modo Potato normal.
+        Assert.Contains("r.MotionBlurQuality=0\n", text); Assert.Contains("r.OneFrameThreadLag=0\n", text);
+        Assert.Equal(FortnitePotato.EngineChanges.Count + 44, FortnitePotato.ExtremeEngineChanges.Count);
+        var (again, changed, already) = FortnitePotato.RewriteEngine(text, extreme: true);
+        Assert.Equal(0, changed); Assert.Equal(FortnitePotato.ExtremeEngineChanges.Count, already); Assert.Equal(text, again);
+        // El perfil normal no recibe las claves del extremo.
+        Assert.DoesNotContain("grass.DensityScale", FortnitePotato.RewriteEngine("").Text);
+    }
+
+    [Fact] public void Aplicar_extremo_guarda_el_perfil_y_cambiar_de_perfil_restaura_primero()
+    {
+        var config = P("GameUserSettings.ini"); var state = P("potato.json"); var backup = P("bak\\original.bak");
+        var engine = P("Engine.ini"); var engineBackup = P("bak\\engine.bak");
+        File.WriteAllText(config, Sample);
+        var p = new FortnitePotato(config, state, backup, engine, engineBackup, P("win.json"), system: false, checkGame: false);
+        var r = p.Apply(extreme: true);
+        Assert.True(p.Applied); Assert.True(p.ReadState()!.Extreme);
+        Assert.Contains("sg.ResolutionQuality=33", File.ReadAllText(config)); Assert.Contains("[PerformanceMode]\r\nMeshQuality=0", File.ReadAllText(config));
+        Assert.Contains("grass.DensityScale=0", File.ReadAllText(engine));
+        Assert.Equal(Sample, File.ReadAllText(backup));
+        // Volver al Potato normal: restaura el original y aplica el perfil base sin dejar rastro del extremo.
+        p.Apply(extreme: false);
+        Assert.False(p.ReadState()!.Extreme);
+        var afterBase = File.ReadAllText(config);
+        Assert.Equal(FortnitePotato.Rewrite(Sample).Text, afterBase);
+        Assert.DoesNotContain("ResolutionSizeX", afterBase); Assert.DoesNotContain("MeshQuality", afterBase);
+        Assert.Equal(FortnitePotato.RewriteEngine("").Text, File.ReadAllText(engine));
+        // Restaurar deja el archivo original intacto y quita el Engine.ini que creó el modo.
+        p.Restore();
+        Assert.Equal(Sample, File.ReadAllText(config)); Assert.False(File.Exists(engine)); Assert.False(p.Applied);
     }
 }
