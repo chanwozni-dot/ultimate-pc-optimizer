@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Upo.FrameGen;
 
 /// <summary>Lo que Upo.FrameGen.exe escribe cada medio segundo para que la interfaz muestre el estado y los FPS.</summary>
-public sealed record FrameGenStats(string State, string? Message = null, double SrcFps = 0, double OutFps = 0, int Width = 0, int Height = 0, int Interpolated = 0, int MaxInterp = 0, int Frames = 0)
+public sealed record FrameGenStats(string State, string? Message = null, double SrcFps = 0, double OutFps = 0, int Width = 0, int Height = 0, int Interpolated = 0, int Multiplier = 0, int Frames = 0)
 {
     public const string Starting = "starting", Running = "running", Stopped = "stopped", Error = "error";
 

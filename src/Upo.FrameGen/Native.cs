@@ -70,6 +70,34 @@ internal static class Native
     [DllImport("user32.dll")] public static extern int GetWindowLongW(IntPtr hwnd, int index);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out RECT value, int size);
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+    [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
+
+    /// <summary>true si la ventana en primer plano es una aplicación Direct3D en pantalla completa exclusiva (Windows no deja superponer nada encima).</summary>
+    public static bool IsExclusiveFullscreen() => SHQueryUserNotificationState(out var state) == 0 && state == 3; // QUNS_RUNNING_D3D_FULL_SCREEN
+
+    /// <summary>Ventana visible más grande del proceso indicado (para reconectar cuando el juego recrea su ventana).</summary>
+    public static IntPtr FindWindowForProcess(int pid, IntPtr exclude = default)
+    {
+        var best = IntPtr.Zero; long bestArea = 0;
+        EnumWindows((hwnd, _) =>
+        {
+            try
+            {
+                if (hwnd == exclude || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return true;
+                if (GetWindow(hwnd, GW_OWNER) != IntPtr.Zero) return true;
+                GetWindowThreadProcessId(hwnd, out var p);
+                if ((int)p != pid) return true;
+                var ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+                if ((ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT)) != 0) return true;
+                var b = VisibleBounds(hwnd);
+                long area = (long)b.Width * b.Height;
+                if (b.Width >= 160 && b.Height >= 120 && area > bestArea) { best = hwnd; bestArea = area; }
+                return true;
+            }
+            catch (Exception) { return true; }
+        }, IntPtr.Zero);
+        return best;
+    }
 
     /// <summary>Rectángulo visible de la ventana (sin el borde invisible de cambio de tamaño), en píxeles físicos de pantalla.</summary>
     public static RECT VisibleBounds(IntPtr hwnd)

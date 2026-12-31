@@ -79,10 +79,10 @@ public sealed class AppState
     /// <summary>Duplicar FPS: proceso externo Upo.FrameGen.exe que captura la ventana del juego e interpola fotogramas.</summary>
     public FrameBoost Boost { get; } = new();
     private Microsoft.UI.Xaml.DispatcherTimer? _boostTimer;
-    public bool StartFrameBoost(long hwnd, string windowName, int maxInterp = 0)
+    public bool StartFrameBoost(long hwnd, int pid, string windowName, int multiplier = 2)
     {
         if (Boost.Running) return true;
-        try { Boost.Start(hwnd, windowName, maxInterp); }
+        try { Boost.Start(hwnd, pid, windowName, multiplier); }
         catch (Exception ex) { ErrorLog.Write("duplicar fps", ex); Boost.Fail("No se pudo iniciar el generador de fotogramas: " + ex.Message); Changed?.Invoke(); return false; }
         _boostTimer?.Stop();
         _boostTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };

@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Upo.App;
 
 /// <summary>Estado que escribe Upo.FrameGen.exe cada medio segundo (mismos nombres de campo que FrameGenStats).</summary>
-public sealed record FrameGenStatus(string State, string? Message = null, double SrcFps = 0, double OutFps = 0, int Width = 0, int Height = 0, int Interpolated = 0, int MaxInterp = 0, int Frames = 0)
+public sealed record FrameGenStatus(string State, string? Message = null, double SrcFps = 0, double OutFps = 0, int Width = 0, int Height = 0, int Interpolated = 0, int Multiplier = 0, int Frames = 0)
 {
     public const string Starting = "starting", Running = "running", Stopped = "stopped", Error = "error";
 
@@ -35,24 +35,26 @@ public sealed class FrameBoost
     public FrameGenStatus? Status { get; private set; }
     public long Hwnd { get; private set; }
     public string? WindowName { get; private set; }
+    public int Multiplier { get; private set; } = 2;
     public bool Running
     {
         get { try { return _process is { HasExited: false }; } catch (Exception) { return false; } }
     }
 
-    public void Start(long hwnd, string windowName, int maxInterp = 0)
+    public void Start(long hwnd, int pid, string windowName, int multiplier)
     {
         if (Running) return;
         var exe = ExePath;
         if (!File.Exists(exe)) throw new FileNotFoundException("No se encontró Upo.FrameGen.exe junto a la aplicación. Reinstala esta versión para recuperarlo.");
         try { if (File.Exists(StatsPath)) File.Delete(StatsPath); } catch (Exception) { }
-        Hwnd = hwnd; WindowName = windowName;
-        Status = new FrameGenStatus(FrameGenStatus.Starting);
+        Hwnd = hwnd; WindowName = windowName; Multiplier = Math.Clamp(multiplier, 2, 4);
+        Status = new FrameGenStatus(FrameGenStatus.Starting) { Multiplier = Multiplier };
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = AppContext.BaseDirectory };
         psi.ArgumentList.Add("--hwnd"); psi.ArgumentList.Add("0x" + hwnd.ToString("X"));
         psi.ArgumentList.Add("--stats"); psi.ArgumentList.Add(StatsPath);
+        psi.ArgumentList.Add("--mult"); psi.ArgumentList.Add(Multiplier.ToString(System.Globalization.CultureInfo.InvariantCulture));
         psi.ArgumentList.Add("--parent"); psi.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        if (maxInterp > 0) { psi.ArgumentList.Add("--interp"); psi.ArgumentList.Add(maxInterp.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+        if (pid > 0) { psi.ArgumentList.Add("--pid"); psi.ArgumentList.Add(pid.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
         if (!string.IsNullOrWhiteSpace(windowName)) { psi.ArgumentList.Add("--name"); psi.ArgumentList.Add(windowName); }
         _process = Process.Start(psi) ?? throw new InvalidOperationException("No se pudo iniciar el generador de fotogramas.");
     }
@@ -62,8 +64,8 @@ public sealed class FrameBoost
     {
         if (Running)
         {
-            var s = FrameGenStatus.TryRead(StatsPath);
-            if (s is not null) Status = s;
+            var current = FrameGenStatus.TryRead(StatsPath);
+            if (current is not null) Status = current;
             return;
         }
         // El proceso terminó por su cuenta (ventana cerrada, tiempo de prueba, error o Ctrl+Alt+F12).
@@ -76,7 +78,7 @@ public sealed class FrameBoost
     }
 
     /// <summary>Marca un fallo de arranque en la propia interfaz (por ejemplo, si falta el ejecutable).</summary>
-    public void Fail(string message) => Status = new FrameGenStatus(FrameGenStatus.Error, message);
+    public void Fail(string message) => Status = new FrameGenStatus(FrameGenStatus.Error, message) { Multiplier = Multiplier };
 
     /// <summary>Detiene el proceso si sigue vivo y deja el estado en «detenido».</summary>
     public void Stop()
@@ -93,6 +95,6 @@ public sealed class FrameBoost
         if (Status is { } s && (file is null || file.State is FrameGenStatus.Running or FrameGenStatus.Starting))
             Status = s with { State = FrameGenStatus.Stopped, Message = s.Frames > 0 ? "Detenido." : s.Message, OutFps = 0 };
         else if (file is not null) Status = file with { OutFps = 0 };
-        else Status ??= new FrameGenStatus(FrameGenStatus.Stopped, "Detenido.");
+        else Status ??= new FrameGenStatus(FrameGenStatus.Stopped, "Detenido.") { Multiplier = Multiplier };
     }
 }

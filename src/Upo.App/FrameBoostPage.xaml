@@ -2,21 +2,26 @@
   <ScrollViewer><StackPanel Padding="32,24" Spacing="16" MaxWidth="1000">
     <Grid ColumnSpacing="24"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel Spacing="4"><TextBlock Text="Duplicar FPS" Style="{StaticResource H1}"/><TextBlock x:Name="Info" Style="{StaticResource Small}"/></StackPanel>
-      <Button x:Name="Toggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}" Click="OnToggle" MinWidth="200" MinHeight="48"/></Grid>
-    <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Juego" Style="{StaticResource H2}"/>
+      <Button x:Name="Toggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}" Click="OnToggle" MinWidth="210" MinHeight="48"/></Grid>
+    <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Juego o ventana" Style="{StaticResource H2}"/>
       <StackPanel Orientation="Horizontal" Spacing="8"><ComboBox x:Name="TargetsBox" MinWidth="440" SelectionChanged="OnTargetChanged" AutomationProperties.Name="Ventana del juego"/><Button x:Name="Refresh" Content="Actualizar lista" Click="OnRefresh"/></StackPanel>
       <TextBlock x:Name="TargetNote" Style="{StaticResource Small}"/>
-      <TextBlock x:Name="FullscreenNote" Style="{StaticResource Small}" Foreground="{StaticResource Warn}" Visibility="Collapsed"/></StackPanel></Border>
+      <TextBlock x:Name="FullscreenNote" Style="{StaticResource Small}" Foreground="{StaticResource Warn}" Visibility="Collapsed" TextWrapping="Wrap"/></StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Multiplicador" Style="{StaticResource H2}"/>
+      <ComboBox x:Name="MultiplierBox" MinWidth="220" SelectionChanged="OnMultiplierChanged" AutomationProperties.Name="Multiplicador de FPS">
+        <ComboBoxItem Content="×2"/><ComboBoxItem Content="×3"/><ComboBoxItem Content="×4"/>
+      </ComboBox>
+      <TextBlock x:Name="MultiplierNote" Style="{StaticResource Small}"/></StackPanel></Border>
     <Border Style="{StaticResource Card}"><StackPanel Spacing="8"><TextBlock Text="Estado" Style="{StaticResource H2}"/>
       <TextBlock x:Name="Speed" FontSize="26" FontWeight="SemiBold" TextWrapping="Wrap"/>
-      <TextBlock x:Name="Detail" Style="{StaticResource Small}"/>
-      <TextBlock x:Name="Message" Style="{StaticResource Small}" AutomationProperties.LiveSetting="Polite"/></StackPanel></Border>
+      <TextBlock x:Name="Detail" Style="{StaticResource Small}" TextWrapping="Wrap"/>
+      <TextBlock x:Name="Message" Style="{StaticResource Small}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/></StackPanel></Border>
     <Border Style="{StaticResource Card}"><StackPanel Spacing="6"><TextBlock Text="Cómo funciona y qué esperar" Style="{StaticResource H2}"/>
-      <TextBlock Style="{StaticResource Small}" Text="• Junta dos fotogramas reales del juego y calcula uno intermedio: si el juego da 30 FPS, en pantalla se ven 60."/>
-      <TextBlock Style="{StaticResource Small}" Text="• La captura es externa (Windows Graphics Capture), igual que OBS o la barra de juegos de Windows. No se inyecta nada en el juego ni se toca su memoria, así que funciona con juegos protegidos por Easy Anti-Cheat."/>
-      <TextBlock Style="{StaticResource Small}" Text="• El juego tiene que estar en «Ventana sin bordes» o en ventana. En pantalla completa exclusiva Windows no deja superponer nada."/>
-      <TextBlock Style="{StaticResource Small}" Text="• Los fotogramas intermedios son estimados: pueden aparecer pequeños artefactos alrededor de objetos que se mueven rápido y notarse algo más suaves que los reales."/>
-      <TextBlock Style="{StaticResource Small}" Text="• Añade entre 16 y 33 ms de retraso (un refresco de pantalla) y algo de uso de GPU. Si el juego ya va a 60 FPS o más, no hace falta: se muestra tal cual."/>
-      <TextBlock Style="{StaticResource Small}" Text="• Ctrl + Alt + F12 lo detiene al instante. La superposición solo se muestra mientras el juego está en primer plano."/></StackPanel></Border>
+      <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Text="• Multiplicador universal ×2, ×3 o ×4: se aplica igual en cualquier juego y en cualquier equipo. Con ×2, si el juego da 30 FPS verás 60; con ×3, 90. Tu monitor es el único techo: en una pantalla de 60 Hz no caben más de 60 FPS, y si el multiplicador pide más la aplicación lo limita y lo indica."/>
+      <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Text="• Vale para cualquier juego, emulador o vídeo: elige su ventana en la lista. La captura es externa (Windows Graphics Capture), el mismo mecanismo que OBS o la barra de juegos. No se inyecta nada en el juego ni se toca su memoria, así que funciona con juegos protegidos por Easy Anti-Cheat."/>
+      <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Text="• El juego tiene que estar en «Ventana sin bordes» o en ventana. En pantalla completa exclusiva Windows no deja superponer nada: la aplicación lo detecta, se pone en pausa y te avisa. Si el juego recrea su ventana al cambiar de modo de pantalla o de resolución, se reconecta solo."/>
+      <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Text="• Los fotogramas intermedios son estimados: alrededor de objetos que se mueven muy rápido o aparecen de golpe puede haber pequeños artefactos, y el movimiento se nota algo más suave que los fotogramas reales."/>
+      <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Text="• Añade un refresco de pantalla de retraso (16–33 ms) y algo de uso de GPU. Si el juego ya va a la tasa de tu monitor, no hay hueco para más y se muestra tal cual."/>
+      <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Text="• Ctrl + Alt + F12 lo detiene al instante. La superposición no recibe clics ni roba el foco, y solo se ve mientras el juego está en primer plano."/></StackPanel></Border>
   </StackPanel></ScrollViewer>
 </Page>

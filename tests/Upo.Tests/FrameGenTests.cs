@@ -8,92 +8,181 @@ namespace Upo.Tests;
 
 public class FrameGenTests
 {
-    // ---------- Lógica sin GPU: opciones y ritmo de presentación ----------
+    // ---------- Lógica sin GPU: opciones y multiplicador universal ----------
 
     [Fact]
     public void Options_Read_Hex_And_Decimal_Handle()
     {
         var o = LaunchOptions.Parse(["--hwnd", "0x1A2B", "--stats", "s.json"]);
-        Assert.Equal(0x1A2B, o.Hwnd); Assert.Equal("s.json", o.StatsPath); Assert.Equal(0, o.Seconds); Assert.Equal(3, o.MaxInterp);
-        var d = LaunchOptions.Parse(["--hwnd", "12345", "--stats", "x.json", "--seconds", "5", "--interp", "1", "--name", "Fortnite"]);
-        Assert.Equal(12345, d.Hwnd); Assert.Equal(5, d.Seconds); Assert.Equal(1, d.MaxInterp); Assert.Equal("Fortnite", d.WindowName);
+        Assert.Equal(0x1A2B, o.Hwnd); Assert.Equal("s.json", o.StatsPath); Assert.Equal(0, o.Seconds); Assert.Equal(2, o.Multiplier); Assert.Equal(0, o.Pid);
+        var d = LaunchOptions.Parse(["--hwnd", "12345", "--stats", "x.json", "--seconds", "5", "--mult", "3", "--name", "Juego", "--pid", "77"]);
+        Assert.Equal(12345, d.Hwnd); Assert.Equal(5, d.Seconds); Assert.Equal(3, d.Multiplier); Assert.Equal("Juego", d.WindowName); Assert.Equal(77, d.Pid);
     }
 
     [Theory]
     [InlineData("--stats", "s.json")]
     [InlineData("--hwnd", "0xZZ", "--stats", "s.json")]
     [InlineData("--hwnd", "0x10")]
-    [InlineData("--hwnd", "0x10", "--stats", "s.json", "--interp", "9")]
+    [InlineData("--hwnd", "0x10", "--stats", "s.json", "--mult", "1")]
+    [InlineData("--hwnd", "0x10", "--stats", "s.json", "--mult", "5")]
+    [InlineData("--hwnd", "0x10", "--stats", "s.json", "--mult", "dos")]
+    [InlineData("--hwnd", "0x10", "--stats", "s.json", "--pid", "0")]
     [InlineData("--hwnd", "0x10", "--stats", "s.json", "--raro")]
     public void Options_Reject_Invalid_Arguments(params string[] args) => Assert.Throws<ArgumentException>(() => LaunchOptions.Parse(args));
 
-    [Theory]
-    [InlineData(16.7, 33.3, 3, 1)]   // 30 FPS en pantalla de 60 Hz → un intermedio
-    [InlineData(8.33, 33.3, 3, 3)]   // 30 FPS en 120 Hz → tres intermedios
-    [InlineData(16.7, 16.7, 3, 0)]   // el juego ya va al ritmo de la pantalla → sin intermedios
-    [InlineData(16.7, 22.2, 3, 0)]   // 45 FPS en 60 Hz → se presenta tal cual
-    [InlineData(16.7, 50.0, 3, 2)]   // 20 FPS en 60 Hz → dos intermedios
-    [InlineData(16.7, 200.0, 3, 3)]  // tope de tres
-    [InlineData(16.7, 33.3, 0, 0)]   // desactivado
-    public void InterpCount_Follows_Capture_Rate_And_Refresh(double tickMs, double captureMs, int max, int expected) =>
-        Assert.Equal(expected, FramePacer.InterpCount(TimeSpan.FromMilliseconds(tickMs), TimeSpan.FromMilliseconds(captureMs), max));
+    /// <summary>Simula un emparejador llamado en cada refresco; los fotogramas nuevos llegan en los refrescos indicados (1 = primero).</summary>
+    private static List<PresentPlan> Run(FramePacer p, int multiplier, int totalTicks, params int[] frameTicks)
+    {
+        var plans = new List<PresentPlan>();
+        var arrivals = new HashSet<int>(frameTicks);
+        var seq = 0; var latest = 0;
+        for (var tick = 1; tick <= totalTicks; tick++)
+        {
+            if (arrivals.Contains(tick)) latest = ++seq;
+            plans.Add(p.Next(latest, multiplier));
+        }
+        return plans;
+    }
 
     [Fact]
     public void Pacer_Doubles_30_To_60_With_Interleaved_Order()
     {
-        var p = new FramePacer(); var kinds = new List<PresentPlan>();
-        // Capturas en los refrescos 0, 2, 4 y 6 (juego a 30 FPS sobre pantalla de 60 Hz); n = 1 intermedio.
-        for (var tick = 0; tick < 8; tick++)
-        {
-            var latest = tick == 0 ? 1 : tick == 2 ? 2 : tick == 4 ? 3 : tick == 6 ? 4 : 0;
-            var seq = latest > 0 ? latest : p.LastPresentedSeq;
-            kinds.Add(p.Next(seq, 1));
-        }
-        // refrescos:   0        1        2             3        4             5        6             7
-        Assert.Equal(PresentKind.Real, kinds[0].Kind); Assert.Equal(1, kinds[0].CurSeq);
-        Assert.Equal(PresentKind.Repeat, kinds[1].Kind);
-        Assert.Equal(new PresentPlan(PresentKind.Interp, 1, 2, 0.5f), kinds[2]);
-        Assert.Equal(new PresentPlan(PresentKind.Real, 2, 2, 0), kinds[3]);
-        Assert.Equal(new PresentPlan(PresentKind.Interp, 2, 3, 0.5f), kinds[4]);
-        Assert.Equal(new PresentPlan(PresentKind.Real, 3, 3, 0), kinds[5]);
-        Assert.Equal(new PresentPlan(PresentKind.Interp, 3, 4, 0.5f), kinds[6]);
-        Assert.Equal(new PresentPlan(PresentKind.Real, 4, 4, 0), kinds[7]);
+        // 30 FPS sobre pantalla de 60 Hz: capturas en los refrescos 1, 3, 5 y 7 → un intermedio por par.
+        var p = new FramePacer();
+        var k = Run(p, 2, 8, 1, 3, 5, 7);
+        // refrescos:   0          1        2             3        4             5        6             7
+        Assert.Equal(new PresentPlan(PresentKind.Real, 1, 1, 0), k[0]);
+        Assert.Equal(PresentKind.Repeat, k[1].Kind);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 1, 2, 0.5f), k[2]);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 2, 2, 0), k[3]);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 2, 3, 0.5f), k[4]);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 3, 3, 0), k[5]);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 3, 4, 0.5f), k[6]);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 4, 4, 0), k[7]);
     }
 
     [Fact]
-    public void Pacer_Three_Interps_Run_At_Quarter_Steps()
+    public void Pacer_Universal_Multiplier_Does_Not_Depend_On_Refresh_Rate()
     {
+        // Mismo juego a 30 FPS sobre una pantalla de 120 Hz (capturas cada 4 refrescos) con ×2: 60 imágenes nuevas por segundo.
         var p = new FramePacer();
-        var first = p.Next(1, 3);           // primer fotograma real
-        var i1 = p.Next(2, 3); var i2 = p.Next(2, 3); var i3 = p.Next(2, 3); var real = p.Next(2, 3);
-        Assert.Equal(new PresentPlan(PresentKind.Interp, 1, 2, 0.25f), i1);
-        Assert.Equal(new PresentPlan(PresentKind.Interp, 1, 2, 0.5f), i2);
-        Assert.Equal(new PresentPlan(PresentKind.Interp, 1, 2, 0.75f), i3);
-        Assert.Equal(new PresentPlan(PresentKind.Real, 2, 2, 0), real);
-        Assert.Equal(PresentKind.Real, first.Kind);
-        // Tras mostrar el real 2, llega el 3: el siguiente intermedio usa el par (2, 3).
-        Assert.Equal(new PresentPlan(PresentKind.Interp, 2, 3, 0.25f), p.Next(3, 3));
-        // Si mientras se muestran los intermedios ya llegó el 4, primero termina el par (2, 3) y luego sale el 4 tal cual.
-        Assert.Equal(new PresentPlan(PresentKind.Interp, 2, 3, 0.5f), p.Next(4, 3));
-        Assert.Equal(new PresentPlan(PresentKind.Interp, 2, 3, 0.75f), p.Next(4, 3));
-        Assert.Equal(new PresentPlan(PresentKind.Real, 3, 3, 0), p.Next(4, 3));
-        Assert.Equal(new PresentPlan(PresentKind.Interp, 3, 4, 0.25f), p.Next(4, 3));
+        var k = Run(p, 2, 13, 1, 5, 9, 13);
+        // En cada bloque de 4 refrescos sale un intermedio y luego el real; los otros dos son repeticiones.
+        Assert.Equal(new PresentPlan(PresentKind.Real, 1, 1, 0), k[0]);
+        Assert.Equal(PresentKind.Repeat, k[1].Kind);
+        Assert.Equal(PresentKind.Repeat, k[2].Kind);
+        Assert.Equal(PresentKind.Repeat, k[3].Kind);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 1, 2, 0.5f), k[4]);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 2, 2, 0), k[5]);
+        Assert.Equal(PresentKind.Repeat, k[6].Kind);
+        Assert.Equal(PresentKind.Repeat, k[7].Kind);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 2, 3, 0.5f), k[8]);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 3, 3, 0), k[9]);
+        Assert.Equal(PresentKind.Repeat, k[10].Kind);
+        Assert.Equal(PresentKind.Repeat, k[11].Kind);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 3, 4, 0.5f), k[12]);
+        // 3 reales y 3 intermedios en 12 refrescos; en régimen son 2 imágenes nuevas por cada 4 refrescos = 60/s a 120 Hz.
+        var unique = k.Count(x => x.Kind is PresentKind.Real or PresentKind.Interp);
+        Assert.Equal(6, unique);
     }
 
     [Fact]
-    public void Pacer_Passes_Through_When_No_Interp_Or_Frames_Skipped()
+    public void Pacer_Triples_20_To_60_With_Two_Interps_At_Thirds()
+    {
+        // 20 FPS sobre 60 Hz (capturas cada 3 refrescos) con ×3: dos intermedios en 1/3 y 2/3, después el real.
+        var p = new FramePacer();
+        var k = Run(p, 3, 9, 1, 4, 7);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 1, 1, 0), k[0]);
+        Assert.Equal(PresentKind.Repeat, k[1].Kind);
+        Assert.Equal(PresentKind.Repeat, k[2].Kind);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 1, 2, 1f / 3), k[3]);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 1, 2, 2f / 3), k[4]);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 2, 2, 0), k[5]);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 2, 3, 1f / 3), k[6]);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 2, 3, 2f / 3), k[7]);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 3, 3, 0), k[8]);
+    }
+
+    [Fact]
+    public void Pacer_Quadruples_15_To_60_With_Three_Interps_At_Quarters()
+    {
+        // 15 FPS sobre 60 Hz (capturas cada 4 refrescos) con ×4: tres intermedios en 1/4, 2/4 y 3/4, después el real.
+        var p = new FramePacer();
+        var k = Run(p, 4, 8, 1, 5);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 1, 1, 0), k[0]);
+        Assert.Equal(PresentKind.Repeat, k[1].Kind);
+        Assert.Equal(PresentKind.Repeat, k[2].Kind);
+        Assert.Equal(PresentKind.Repeat, k[3].Kind);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 1, 2, 0.25f), k[4]);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 1, 2, 0.5f), k[5]);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 1, 2, 0.75f), k[6]);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 2, 2, 0), k[7]);
+    }
+
+    [Fact]
+    public void Pacer_Keeps_Exact_Double_At_20_Fps_On_60_Hz()
+    {
+        // 20 FPS sobre 60 Hz con ×2: un intermedio en 1/2 y el resto del tiempo se repite; 2 imágenes nuevas cada 3 refrescos = 40 FPS.
+        var p = new FramePacer();
+        var k = Run(p, 2, 10, 1, 4, 7, 10);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 1, 1, 0), k[0]);
+        Assert.Equal(PresentKind.Repeat, k[1].Kind);
+        Assert.Equal(PresentKind.Repeat, k[2].Kind);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 1, 2, 0.5f), k[3]);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 2, 2, 0), k[4]);
+        Assert.Equal(PresentKind.Repeat, k[5].Kind);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 2, 3, 0.5f), k[6]);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 3, 3, 0), k[7]);
+        Assert.Equal(PresentKind.Repeat, k[8].Kind);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 3, 4, 0.5f), k[9]);
+        var unique = k.Count(x => x.Kind is PresentKind.Real or PresentKind.Interp);
+        Assert.Equal(6, unique); // 3 reales + 3 intermedios en 10 refrescos; en régimen 2 nuevas cada 3 refrescos = 40 FPS a 60 Hz
+    }
+
+    [Fact]
+    public void Pacer_Caps_At_Screen_When_Multiplier_Exceeds_Refresh()
+    {
+        // 30 FPS sobre 60 Hz con ×4 daría 120, pero la pantalla solo da 60: se rellena el único hueco con un intermedio.
+        var p = new FramePacer();
+        var k = Run(p, 4, 6, 1, 3, 5);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 1, 1, 0), k[0]);
+        Assert.Equal(PresentKind.Repeat, k[1].Kind);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 1, 2, 0.5f), k[2]);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 2, 2, 0), k[3]);
+        Assert.Equal(new PresentPlan(PresentKind.Interp, 2, 3, 0.5f), k[4]);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 3, 3, 0), k[5]);
+        Assert.DoesNotContain(k, x => x.T is 0.25f or 0.75f);
+    }
+
+    [Fact]
+    public void Pacer_Passes_Through_When_Frame_Arrives_Every_Tick_Or_Frames_Skipped()
     {
         var p = new FramePacer();
-        Assert.Equal(PresentKind.Nothing, p.Next(0, 1).Kind);
-        Assert.Equal(new PresentPlan(PresentKind.Real, 1, 1, 0), p.Next(1, 0));
-        Assert.Equal(PresentKind.Repeat, p.Next(1, 0).Kind);
-        Assert.Equal(new PresentPlan(PresentKind.Real, 2, 2, 0), p.Next(2, 0));
-        Assert.Equal(new PresentPlan(PresentKind.Real, 5, 5, 0), p.Next(5, 1)); // salto de 2 → real directo
-        var interp = p.Next(6, 1);
+        Assert.Equal(PresentKind.Nothing, p.Next(0, 2).Kind);                      // refresco 1
+        Assert.Equal(new PresentPlan(PresentKind.Real, 1, 1, 0), p.Next(1, 2));    // refresco 2: primer fotograma
+        // Llegan fotogramas en refrescos consecutivos (el juego va al ritmo de la pantalla): no hay hueco para intermedios.
+        Assert.Equal(new PresentPlan(PresentKind.Real, 2, 2, 0), p.Next(2, 4));
+        Assert.Equal(new PresentPlan(PresentKind.Real, 3, 3, 0), p.Next(3, 4));
+        // Salto de 2 (se perdió un fotograma en la captura): real directo.
+        Assert.Equal(new PresentPlan(PresentKind.Real, 5, 5, 0), p.Next(5, 2));
+        Assert.Equal(PresentKind.Repeat, p.Next(5, 2).Kind);
+        // Vuelve el ritmo normal: dos refrescos después llega 6 y se interpola.
+        var interp = p.Next(6, 2);
         Assert.Equal(new PresentPlan(PresentKind.Interp, 5, 6, 0.5f), interp);
-        // Mientras se muestra el intermedio llega el 8: primero termina el par (5, 6) con el real 6, luego el 8.
-        Assert.Equal(new PresentPlan(PresentKind.Real, 6, 6, 0), p.Next(8, 1));
-        Assert.Equal(new PresentPlan(PresentKind.Real, 8, 8, 0), p.Next(8, 1));
+        Assert.Equal(5, p.PrevSeq); Assert.Equal(6, p.PendingSeq);
+        // Mientras se muestra el intermedio llega el 8: primero termina el par (5, 6) con el real 6, luego el 8 tal cual.
+        Assert.Equal(new PresentPlan(PresentKind.Real, 6, 6, 0), p.Next(8, 2));
+        Assert.Equal(0, p.PendingSeq);
+        Assert.Equal(new PresentPlan(PresentKind.Real, 8, 8, 0), p.Next(8, 2));
+    }
+
+    [Fact]
+    public void Pacer_Multiplier_One_Disables_Interpolation()
+    {
+        var p = new FramePacer();
+        Assert.Equal(new PresentPlan(PresentKind.Real, 1, 1, 0), p.Next(1, 1));
+        Assert.Equal(new PresentPlan(PresentKind.Real, 2, 2, 0), p.Next(2, 1));
+        Assert.Equal(new PresentPlan(PresentKind.Real, 3, 3, 0), p.Next(3, 1));
     }
 
     // ---------- GPU (WARP, funciona sin tarjeta gráfica real) ----------

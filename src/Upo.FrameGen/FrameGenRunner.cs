@@ -8,17 +8,18 @@ namespace Upo.FrameGen;
 /// <summary>
 /// Bucle de captura, interpolación y presentación. Corre en su propio hilo: captura la ventana del juego con Windows
 /// Graphics Capture, decide en cada refresco de la pantalla si toca un fotograma real, uno intermedio o repetir el
-/// último, lo dibuja en la ventana superpuesta a 60 Hz y escribe estado y FPS en el archivo de estadísticas.
+/// último, lo dibuja en la ventana superpuesta y escribe estado y FPS en el archivo de estadísticas.
 /// </summary>
 internal sealed class FrameGenRunner
 {
     private const int Ring = 6;
     private const int MinSize = 16;
+    private const double ReattachMs = 4000;
 
     private readonly LaunchOptions _o;
     private readonly OverlayWindow _overlay;
-    private readonly IntPtr _target;
     private readonly ManualResetEventSlim _stop = new(false);
+    private IntPtr _target;
 
     public FrameGenRunner(LaunchOptions options, OverlayWindow overlay)
     {
@@ -45,8 +46,6 @@ internal sealed class FrameGenRunner
         try { FrameGenStats.Write(_o.StatsPath, new(FrameGenStats.Error, message)); } catch (Exception) { }
     }
 
-    private static string Describe(Exception ex) => ex.GetType().Name + ": " + ex.Message;
-
     private void RunCore()
     {
         using var device = D3D11.D3D11CreateDevice(DriverType.Hardware, DeviceCreationFlags.BgraSupport, [FeatureLevel.Level_11_1, FeatureLevel.Level_11_0]);
@@ -54,7 +53,7 @@ internal sealed class FrameGenRunner
         using var dxgiDevice = device.QueryInterface<IDXGIDevice1>();
         dxgiDevice.SetMaximumFrameLatency(1);
 
-        using var capture = new CaptureSession(device, _target);
+        var capture = new CaptureSession(device, _target);
         int w = capture.ItemWidth, h = capture.ItemHeight;
         if (w < MinSize || h < MinSize) throw new InvalidOperationException("La ventana del juego es demasiado pequeña para capturarla.");
 
@@ -97,8 +96,7 @@ internal sealed class FrameGenRunner
 
         var pacer = new FramePacer();
         var clock = Stopwatch.StartNew();
-        double tickEma = 1000.0 / 60.0, capEma = 1000.0 / 30.0, lastLoopMs = -1;
-        TimeSpan lastFrameTime = default;
+        double tickEma = 1000.0 / 60.0, lastLoopMs = -1, lostSince = -1;
         var seq = 0;
         int analyzedPrev = -1, analyzedCur = -1, interpTotal = 0;
         var lastDraw = default(PresentPlan);
@@ -118,93 +116,122 @@ internal sealed class FrameGenRunner
             {
                 if (_stop.IsSet) break;
                 if (_o.Seconds > 0 && clock.Elapsed.TotalSeconds >= _o.Seconds) { exitMessage = "Tiempo de prueba terminado."; break; }
-                if (!Native.IsWindow(_target)) { exitMessage = "La ventana del juego se cerró."; break; }
                 var nowMs = clock.Elapsed.TotalMilliseconds;
 
-                // 1. Captura: se toman todos los fotogramas disponibles y se guarda solo el más reciente en el anillo.
-                using (var frame = capture.TryGetLatest())
+                // Si el juego recrea su ventana (cambio de resolución o de modo de pantalla), se busca la nueva del mismo proceso.
+                if (!Native.IsWindow(_target))
                 {
-                    if (frame is not null)
+                    var next = _o.Pid > 0 ? Native.FindWindowForProcess(_o.Pid, _target) : IntPtr.Zero;
+                    if (next != IntPtr.Zero)
                     {
-                        srcCount++;
-                        if ((frame.Width != w || frame.Height != h) && frame.Width >= MinSize && frame.Height >= MinSize)
-                        {
-                            w = frame.Width; h = frame.Height;
-                            ReleaseBackBuffer();
-                            var rr = swap.ResizeBuffers(2, (uint)w, (uint)h, Format.B8G8R8A8_UNorm, SwapChainFlags.None);
-                            if (rr.Failure) throw new InvalidOperationException("No se pudo redimensionar la ventana superpuesta: " + rr);
-                            BindBackBuffer(); CreateRing(w, h); interp.Resize(w, h);
-                            pacer = new FramePacer(); lastDraw = default; analyzedPrev = analyzedCur = -1;
-                        }
-                        if (frame.Width == w && frame.Height == h)
-                        {
-                            var next = seq + 1; var slot = next % Ring;
-                            // Nunca se pisa un fotograma que el emparejador todavía usa como ancla o como destino.
-                            if (!((pacer.PrevSeq != 0 && slot == pacer.PrevSeq % Ring) || (pacer.PendingSeq != 0 && slot == pacer.PendingSeq % Ring)))
-                            {
-                                ctx.CopyResource(ring[slot], frame.Texture);
-                                if (lastFrameTime != default)
-                                {
-                                    var d = (frame.Time - lastFrameTime).TotalMilliseconds;
-                                    if (d is >= 2 and <= 250) capEma = capEma * 0.8 + d * 0.2;
-                                }
-                                lastFrameTime = frame.Time; seq = next;
-                            }
-                        }
+                        _target = next;
+                        capture.Dispose();
+                        capture = new CaptureSession(device, _target);
+                        lostSince = -1;
+                        pacer = new FramePacer(); lastDraw = default; analyzedPrev = analyzedCur = -1; lastLoopMs = -1;
+                        pauseMessage = null;
                     }
+                    else if (lostSince < 0) lostSince = nowMs;
                 }
+                else if (lostSince >= 0) lostSince = -1;
 
-                var interpCount = FramePacer.InterpCount(TimeSpan.FromMilliseconds(tickEma), TimeSpan.FromMilliseconds(capEma), _o.MaxInterp);
-
-                if (!Native.IsForeground(_target) || Native.IsIconic(_target))
+                var waitingWindow = !Native.IsWindow(_target);
+                if (waitingWindow)
                 {
-                    // El juego no está en primer plano: se oculta la ventana, se reinicia el emparejado y se sigue capturando.
+                    if (_o.Pid <= 0 || nowMs - lostSince > ReattachMs) { exitMessage = "La ventana del juego se cerró."; break; }
                     if (overlayShown) { _overlay.Hide(); overlayShown = false; }
-                    pacer = new FramePacer(); lastDraw = default; analyzedPrev = analyzedCur = -1; lastLoopMs = -1;
-                    pauseMessage = "En pausa: el juego no está en primer plano.";
-                    Thread.Sleep(4);
+                    pauseMessage = "Reconectando con la ventana del juego…";
+                    Thread.Sleep(40);
                 }
                 else
                 {
-                    pauseMessage = null;
-                    var plan = pacer.Next(seq, interpCount);
-                    if (plan.Kind is PresentKind.Real or PresentKind.Interp) lastDraw = plan;
-                    var draw = plan.Kind == PresentKind.Repeat ? lastDraw : plan;
-
-                    if (draw.Kind == PresentKind.Nothing)
+                    // 1. Captura: se toman todos los fotogramas disponibles y se guarda solo el más reciente en el anillo.
+                    using (var frame = capture.TryGetLatest())
                     {
-                        Thread.Sleep(2);
+                        if (frame is not null)
+                        {
+                            srcCount++;
+                            if ((frame.Width != w || frame.Height != h) && frame.Width >= MinSize && frame.Height >= MinSize)
+                            {
+                                w = frame.Width; h = frame.Height;
+                                ReleaseBackBuffer();
+                                var rr = swap.ResizeBuffers(2, (uint)w, (uint)h, Format.B8G8R8A8_UNorm, SwapChainFlags.None);
+                                if (rr.Failure) throw new InvalidOperationException("No se pudo redimensionar la ventana superpuesta: " + rr);
+                                BindBackBuffer(); CreateRing(w, h); interp.Resize(w, h);
+                                pacer = new FramePacer(); lastDraw = default; analyzedPrev = analyzedCur = -1;
+                            }
+                            if (frame.Width == w && frame.Height == h)
+                            {
+                                var next = seq + 1; var slot = next % Ring;
+                                // Nunca se pisa un fotograma que el emparejador todavía usa como ancla o como destino.
+                                if (!((pacer.PrevSeq != 0 && slot == pacer.PrevSeq % Ring) || (pacer.PendingSeq != 0 && slot == pacer.PendingSeq % Ring)))
+                                {
+                                    ctx.CopyResource(ring[slot], frame.Texture);
+                                    seq = next;
+                                }
+                            }
+                        }
+                    }
+
+                    if (!Native.IsForeground(_target) || Native.IsIconic(_target))
+                    {
+                        // El juego no está en primer plano: se oculta la ventana, se reinicia el emparejado y se sigue capturando.
+                        if (overlayShown) { _overlay.Hide(); overlayShown = false; }
+                        pacer = new FramePacer(); lastDraw = default; analyzedPrev = analyzedCur = -1; lastLoopMs = -1;
+                        pauseMessage = "En pausa: el juego no está en primer plano.";
+                        Thread.Sleep(4);
+                    }
+                    else if (Native.IsExclusiveFullscreen())
+                    {
+                        // En pantalla completa exclusiva Windows no deja superponer ninguna ventana: se avisa en vez de mostrar nada.
+                        if (overlayShown) { _overlay.Hide(); overlayShown = false; }
+                        pacer = new FramePacer(); lastDraw = default; analyzedPrev = analyzedCur = -1; lastLoopMs = -1;
+                        pauseMessage = "El juego está en pantalla completa exclusiva: cámbialo a «Ventana sin bordes» (o a ventana) para ver la superposición.";
+                        Thread.Sleep(4);
                     }
                     else
                     {
-                        var bounds = Native.VisibleBounds(_target);
-                        if (overlayShown) _overlay.MoveTo(bounds.Left, bounds.Top, w, h);
-                        else { _overlay.ShowAt(bounds.Left, bounds.Top, w, h); overlayShown = true; }
+                        pauseMessage = null;
+                        var plan = pacer.Next(seq, _o.Multiplier);
+                        if (plan.Kind is PresentKind.Real or PresentKind.Interp) lastDraw = plan;
+                        var draw = plan.Kind == PresentKind.Repeat ? lastDraw : plan;
 
-                        if (draw.Kind == PresentKind.Interp)
+                        if (draw.Kind == PresentKind.Nothing)
                         {
-                            if (draw.PrevSeq != analyzedPrev || draw.CurSeq != analyzedCur)
-                            {
-                                interp.Analyze(ctx, ringSrv[draw.PrevSeq % Ring], ringSrv[draw.CurSeq % Ring]);
-                                analyzedPrev = draw.PrevSeq; analyzedCur = draw.CurSeq;
-                            }
-                            interp.DrawInterpolated(ctx, ringSrv[draw.PrevSeq % Ring], ringSrv[draw.CurSeq % Ring], draw.T, rtv!, w, h);
-                            interpTotal++;
+                            Thread.Sleep(2);
                         }
                         else
                         {
-                            interp.DrawBlit(ctx, ringSrv[draw.CurSeq % Ring], rtv!, w, h);
-                        }
+                            var bounds = Native.VisibleBounds(_target);
+                            if (overlayShown) _overlay.MoveTo(bounds.Left, bounds.Top, w, h);
+                            else { _overlay.ShowAt(bounds.Left, bounds.Top, w, h); overlayShown = true; }
 
-                        // Present sincronizado con el refresco de la pantalla: es a la vez la señal de 60 Hz del bucle.
-                        swap.Present(1, 0);
-                        outCount++;
-                        if (lastLoopMs >= 0)
-                        {
-                            var dt = nowMs - lastLoopMs;
-                            if (dt is > 2 and < 100) tickEma = tickEma * 0.9 + dt * 0.1;
+                            if (draw.Kind == PresentKind.Interp)
+                            {
+                                if (draw.PrevSeq != analyzedPrev || draw.CurSeq != analyzedCur)
+                                {
+                                    interp.Analyze(ctx, ringSrv[draw.PrevSeq % Ring], ringSrv[draw.CurSeq % Ring]);
+                                    analyzedPrev = draw.PrevSeq; analyzedCur = draw.CurSeq;
+                                }
+                                interp.DrawInterpolated(ctx, ringSrv[draw.PrevSeq % Ring], ringSrv[draw.CurSeq % Ring], draw.T, rtv!, w, h);
+                                interpTotal++;
+                            }
+                            else
+                            {
+                                interp.DrawBlit(ctx, ringSrv[draw.CurSeq % Ring], rtv!, w, h);
+                            }
+
+                            // Present sincronizado con el refresco de la pantalla: es a la vez el reloj del bucle.
+                            swap.Present(1, 0);
+                            // Solo cuentan como FPS mostrados las imágenes nuevas (reales o interpoladas), no las repeticiones.
+                            if (plan.Kind is PresentKind.Real or PresentKind.Interp) outCount++;
+                            if (lastLoopMs >= 0)
+                            {
+                                var dt = nowMs - lastLoopMs;
+                                if (dt is > 2 and < 100) tickEma = tickEma * 0.9 + dt * 0.1;
+                            }
+                            lastLoopMs = nowMs;
                         }
-                        lastLoopMs = nowMs;
                     }
                 }
 
@@ -220,17 +247,26 @@ internal sealed class FrameGenRunner
                     var secs = statsWatch.Elapsed.TotalSeconds;
                     srcFps = srcCount / secs; outFps = outCount / secs;
                     srcCount = 0; outCount = 0; statsWatch.Restart();
-                    FrameGenStats.Write(_o.StatsPath, new(FrameGenStats.Running, pauseMessage, Math.Round(srcFps, 1), Math.Round(outFps, 1), w, h, interpTotal, _o.MaxInterp, seq));
+                    var message = pauseMessage;
+                    if (message is null && _o.Multiplier > 1 && srcFps >= 1)
+                    {
+                        var displayHz = tickEma > 0.01 ? 1000.0 / tickEma : 60.0;
+                        var wanted = srcFps * _o.Multiplier;
+                        if (wanted > displayHz * 1.12)
+                            message = $"Limitado por la pantalla ({displayHz:0} Hz): ×{_o.Multiplier} daría {wanted:0} FPS; se muestran hasta {displayHz:0} FPS.";
+                    }
+                    FrameGenStats.Write(_o.StatsPath, new(FrameGenStats.Running, message, Math.Round(srcFps, 1), Math.Round(outFps, 1), w, h, interpTotal, _o.Multiplier, seq));
                 }
             }
         }
         finally
         {
             parent?.Dispose();
+            capture.Dispose();
             ReleaseBackBuffer(); DisposeRing(); interp.Dispose();
         }
 
-        FrameGenStats.Write(_o.StatsPath, new(FrameGenStats.Stopped, exitMessage ?? "Detenido.", Math.Round(srcFps, 1), 0, w, h, interpTotal, _o.MaxInterp, seq));
+        FrameGenStats.Write(_o.StatsPath, new(FrameGenStats.Stopped, exitMessage ?? "Detenido.", Math.Round(srcFps, 1), 0, w, h, interpTotal, _o.Multiplier, seq));
         _overlay.RequestClose();
     }
 }
