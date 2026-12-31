@@ -77,7 +77,11 @@ public sealed class CaptureSession : IDisposable
         _pool = Direct3D11CaptureFramePool.Create(_winrtDevice, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, _item.Size);
         _session = _pool.CreateCaptureSession(_item);
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) _session.IsCursorCaptureEnabled = false;
-        try { _session.IsBorderRequired = false; BorderHidden = true; } catch (Exception) { BorderHidden = false; }
+        // Quitar el borde amarillo de captura solo existe desde Windows 10 2004 (20348); en versiones anteriores se queda.
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348))
+        {
+            try { _session.IsBorderRequired = false; BorderHidden = true; } catch (Exception) { BorderHidden = false; }
+        }
         _session.StartCapture();
     }
 
